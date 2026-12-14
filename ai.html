@@ -1,0 +1,3227 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>誰是臥底 × AI 小偵探教室｜非監督式學習互動遊戲</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-cream: #FFFBF2;
+      --card-white: #FFFFFF;
+      --ink-dark: #1E293B;
+      --primary: #4F46E5;
+      --accent-orange: #F97316;
+      --accent-teal: #0D9488;
+      --accent-rose: #E11D48;
+    }
+    body {
+      font-family: 'Noto Sans TC', 'Inter', system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at 10% 10%, #FEF3C7 0%, #FFFBF2 38%, #EEF2FF 100%);
+      color: var(--ink-dark);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+    .soft-card {
+      background: rgba(255, 255, 255, 0.94);
+      border: 2px solid #E2E8F0;
+      box-shadow: 0 10px 25px -8px rgba(79, 70, 229, 0.12);
+      border-radius: 1.5rem;
+    }
+    .btn-bounce {
+      transition: transform 0.14s ease, box-shadow 0.14s ease, background-color 0.15s ease;
+    }
+    .btn-bounce:hover:not(:disabled) {
+      transform: translateY(-2px);
+    }
+    .btn-bounce:active:not(:disabled) {
+      transform: translateY(1px) scale(0.98);
+    }
+    .secret-card-blur {
+      filter: blur(10px);
+      user-select: none;
+    }
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-6px); }
+    }
+    .animate-float {
+      animation: floatSlow 3.2s ease-in-out infinite;
+    }
+    @keyframes pulseRing {
+      0% { box-shadow: 0 0 0 0 rgba(225, 29, 72, 0.45); }
+      70% { box-shadow: 0 0 0 14px rgba(225, 29, 72, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(225, 29, 72, 0); }
+    }
+    .anomaly-pulse {
+      animation: pulseRing 1.8s infinite;
+    }
+    .focus-ring:focus-visible {
+      outline: 3px solid #F97316;
+      outline-offset: 2px;
+    }
+    /* Custom scrollbar for chat log */
+    .nice-scroll::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    .nice-scroll::-webkit-scrollbar-thumb {
+      background: #CBD5E1;
+      border-radius: 999px;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-amber-200 selection:text-slate-900">
+  <!-- Top Bar -->
+  <header class="sticky top-0 z-40 bg-white/90 backdrop-blur border-b-2 border-indigo-100">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-10 h-10 rounded-2xl bg-indigo-600 text-white flex items-center justify-center text-xl shadow-md shrink-0">🕵️</div>
+        <div class="min-w-0">
+          <h1 class="font-black text-base sm:text-lg text-slate-900 leading-tight truncate">誰是臥底 × AI 小偵探</h1>
+          <p class="text-xs text-slate-500 hidden sm:block">連線玩遊戲・自動記軌跡・看懂「非監督式學習」</p>
+        </div>
+      </div>
+
+      <nav class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <button id="nav-home" type="button" class="btn-bounce px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-indigo-50 text-indigo-700 hover:bg-indigo-100">🏠 大廳</button>
+        <button id="nav-bank" type="button" class="hidden btn-bounce px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-amber-50 text-amber-800 hover:bg-amber-100">📚 題庫</button>
+        <button id="btn-teacher-lock" type="button" title="教師解鎖題庫管理" class="btn-bounce px-2.5 py-1.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-600 hover:bg-slate-200">🔒 教師</button>
+        <button id="nav-lab" type="button" class="btn-bounce px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-teal-50 text-teal-800 hover:bg-teal-100">🔬 AI 實驗室</button>
+        <button id="btn-sound" type="button" title="開關音效" class="btn-bounce w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-base" aria-label="切換音效">🔊</button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Toast Container -->
+  <div id="toast-area" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-xs pointer-events-none"></div>
+
+  <!-- Main Content -->
+  <main id="app-root" class="max-w-6xl mx-auto px-4 py-6 pb-16"></main>
+
+  <!-- Modal Container -->
+  <div id="modal-backdrop" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div id="modal-box" class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border-2 border-indigo-100 max-h-[90vh] overflow-y-auto"></div>
+  </div>
+
+  <script>
+  (function () {
+    'use strict';
+
+    /* ============================================================
+       1. SOUND EFFECTS & SPEECH (ADHD-Friendly Audio Feedback)
+       ============================================================ */
+    let soundEnabled = true;
+    let audioCtx = null;
+
+    function playTone(freq, duration = 0.12, type = 'sine', vol = 0.12) {
+      if (!soundEnabled) return;
+      try {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) return;
+        if (!audioCtx) audioCtx = new AudioContextClass();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+      } catch (e) { /* ignore audio error */ }
+    }
+
+    function sfxClick() { playTone(520, 0.08, 'triangle', 0.1); }
+    function sfxPop() { playTone(660, 0.1, 'sine', 0.12); setTimeout(() => playTone(880, 0.12, 'sine', 0.1), 70); }
+    function sfxAlert() { playTone(380, 0.14, 'square', 0.08); setTimeout(() => playTone(300, 0.18, 'square', 0.08), 120); }
+    function sfxWin() {
+      [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => playTone(f, 0.16, 'triangle', 0.12), i * 100));
+    }
+
+    function speakText(text) {
+      try {
+        if (!('speechSynthesis' in window)) {
+          showToast('這個瀏覽器不支援語音朗讀喔', 'amber');
+          return;
+        }
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.lang = 'zh-TW';
+        utter.rate = 0.96;
+        utter.pitch = 1.05;
+        window.speechSynthesis.speak(utter);
+      } catch (e) {
+        showToast('無法啟動語音朗讀', 'amber');
+      }
+    }
+
+    /* ============================================================
+       2. BUILT-IN ELEMENTARY WORD BANK & AI CLUE KNOWLEDGE
+       ============================================================ */
+    const AVATARS = [
+      { id: 'fox', emoji: '🦊', name: '小狐狸', color: '#F97316', bg: '#FFEDD5' },
+      { id: 'panda', emoji: '🐼', name: '熊貓君', color: '#334155', bg: '#F1F5F9' },
+      { id: 'rabbit', emoji: '🐰', name: '白兔兔', color: '#EC4899', bg: '#FCE7F3' },
+      { id: 'frog', emoji: '🐸', name: '青蛙弟', color: '#16A34A', bg: '#DCFCE7' },
+      { id: 'lion', emoji: '🦁', name: '小獅子', color: '#D97706', bg: '#FEF3C7' },
+      { id: 'cat', emoji: '🐱', name: '橘貓咪', color: '#7C3AED', bg: '#EDE9FE' },
+      { id: 'dog', emoji: '🐶', name: '柴犬寶', color: '#2563EB', bg: '#DBEAFE' },
+      { id: 'koala', emoji: '🐨', name: '無尾熊', color: '#0D9488', bg: '#CCFBF1' }
+    ];
+
+    const DEFAULT_WORD_BANK = [
+      {
+        id: 'w1',
+        category: '美食飲料',
+        civilian: '珍珠奶茶',
+        undercover: '紅茶拿鐵',
+        civClues: [
+          '這是一種冰冰涼涼、甜甜的飲料，要用粗吸管喝',
+          '裡面有黑黑圓圓、QQ的東西可以咬',
+          '下課後去飲料店最常買，喝起來有奶香跟嚼勁',
+          '搖一搖會聽到冰塊聲，咬起來QQ彈彈的超開心',
+          '台灣很有名的手搖飲，裡面有一顆一顆黑黑的配料',
+          '吃起來軟Q香甜，每次喝完杯底都還剩幾顆圓圓的'
+        ],
+        undClues: [
+          '這是一種甜甜的飲料，喝起來有茶香跟濃濃鮮奶味',
+          '不用咬東西，直接用細吸管喝就很順口',
+          '顏色是淺咖啡色的，裡面主要是紅茶加上鮮奶',
+          '沒有加QQ的配料，喝起來滑滑順順的'
+        ]
+      },
+      {
+        id: 'w2',
+        category: '可愛動物',
+        civilian: '貓咪',
+        undercover: '老虎',
+        civClues: [
+          '毛茸茸的有四隻腳，喜歡睡覺跟抓毛線球',
+          '很小隻可以養在家裡，開心時會發出呼嚕呼嚕聲',
+          '會喵喵叫，最喜歡吃魚乾跟曬太陽',
+          '走路輕輕的沒有聲音，會跳到沙發上休息',
+          '臉上有長長鬍鬚，是大家很愛抱的寵物'
+        ],
+        undClues: [
+          '毛茸茸的有四隻腳，身上有一條一條黑黑的條紋',
+          '體型超大隻住在森林或動物園，不能養在家裡',
+          '會大聲吼叫，是超級厲害的森林之王',
+          '跑得很快牙齒尖尖的，額頭上好像寫著一個王字'
+        ]
+      },
+      {
+        id: 'w3',
+        category: '校園文具',
+        civilian: '鉛筆',
+        undercover: '原子筆',
+        civClues: [
+          '寫作業每天都會用到，寫錯可以用橡皮擦擦掉',
+          '筆尖鈍了要用削鉛筆機轉一轉才會變尖',
+          '通常是木頭做的，寫出來的字是灰灰黑黑的',
+          '國小生寫國語習作一定要用這個才行',
+          '鉛筆盒裡一定有好幾支，用久會變短短的'
+        ],
+        undClues: [
+          '寫字會用到，但是寫錯不能用普通橡皮擦擦掉',
+          '裡面有藍藍或黑黑的墨水，按一下筆頭就會出來',
+          '大人簽名或老師改聯絡簿很常用到這支筆',
+          '不用削就能一直寫，可是不小心會畫到手'
+        ]
+      },
+      {
+        id: 'w4',
+        category: '水果點心',
+        civilian: '西瓜',
+        undercover: '哈密瓜',
+        civClues: [
+          '夏天最愛吃的大水果，外皮綠綠的有深色條紋',
+          '切開裡面紅紅的，有很多黑黑的籽，水分超級多',
+          '冰在冰箱拿出來啃，咬下去會滴很多紅色的汁',
+          '圓圓胖胖好重喔，要用大菜刀才能切開',
+          '吃起來又甜又多汁，夏天消暑第一名'
+        ],
+        undClues: [
+          '圓圓甜甜的水果，外皮有網子一樣的紋路',
+          '切開裡面是橘色或淺綠色的，香味特別濃',
+          '籽都集中在中間挖掉就好，果肉軟軟香香的',
+          '做成冰淇淋或牛奶超香甜，比西瓜小顆一點'
+        ]
+      },
+      {
+        id: 'w5',
+        category: '運動遊戲',
+        civilian: '籃球',
+        undercover: '足球',
+        civClues: [
+          '圓圓的橘色球，在操場要用手拍來拍去運球',
+          '要把球投進高高的籃框裡才能得分',
+          '體育課常常分隊比賽，要一直傳球跟投籃',
+          '拍在地板上會砰砰砰彈很高，摸起來有一顆一顆的紋路'
+        ],
+        undClues: [
+          '圓圓的黑白球，比賽時主要是用腳踢不能用手拿',
+          '要把球踢進大大的球門裡，還有守門員會擋住',
+          '在草地上大家一起追著球跑，踢起來很有力',
+          '世界盃最熱門的運動，需要穿球鞋在草地踢'
+        ]
+      },
+      {
+        id: 'w6',
+        category: '交通工具',
+        civilian: '消防車',
+        undercover: '救護車',
+        civClues: [
+          '路上聽到喔伊喔伊要讓路，車身整台是亮紅色的',
+          '車上有長長的雲梯跟大水管，專門去幫忙滅火',
+          '發生火災時會第一個衝到現場噴水救人',
+          '紅紅大大台，上面裝滿水跟救火裝備'
+        ],
+        undClues: [
+          '路上聽到喔伊喔伊要讓路，車身主要是白色的',
+          '有人受傷或生病時，會趕快載去醫院看醫生',
+          '車子上有紅紅的十字標誌，裡面有擔架跟氧氣',
+          '不是去噴水滅火，是幫忙急救送醫院的車'
+        ]
+      },
+      {
+        id: 'w7',
+        category: '自然天空',
+        civilian: '太陽',
+        undercover: '月亮',
+        civClues: [
+          '掛在天空圓圓亮亮的，白天出來的時候會很溫暖',
+          '光線超級刺眼不能直接盯著看，夏天會讓人流汗',
+          '每天早上從東邊升起，讓世界變得亮晶晶',
+          '植物需要它的光芒才能長大，曬衣服也會很快乾'
+        ],
+        undClues: [
+          '掛在天空亮亮的，晚上才比較容易看到它',
+          '有時候圓圓的，有時候彎彎的像香蕉或小船',
+          '中秋節烤肉的時候大家會一起抬頭欣賞它',
+          '光線柔柔的不會燙，旁邊常常有很多小星星'
+        ]
+      },
+      {
+        id: 'w8',
+        category: '極地動物',
+        civilian: '企鵝',
+        undercover: '北極熊',
+        civClues: [
+          '住在冷冷的冰天雪地，身體黑黑的肚子白白的',
+          '雖然有翅膀可是不會飛，但超級會游泳抓魚',
+          '走路搖搖擺擺左右晃，看起來好像穿了小西裝',
+          '會用肚子在冰上滑來滑去，還會生蛋孵寶寶'
+        ],
+        undClues: [
+          '住在冷冷的冰天雪地，全身毛都是白白厚厚的',
+          '體型超大隻有四隻粗粗的腳，沒有翅膀也不會生蛋',
+          '毛茸茸的掌很大，會在冰塊上走路找海豹吃',
+          '長得像白色的巨無霸泰迪熊，不怕冰水'
+        ]
+      }
+    ];
+
+    /* ============================================================
+       3. PRE-RECORDED DEMO GAME (Instant AI Detective Lab Preview)
+       ============================================================ */
+    function createDemoGameRecord() {
+      return {
+        id: 'demo-boba',
+        createdAt: new Date().toLocaleString('zh-TW'),
+        pair: { civilian: '珍珠奶茶', undercover: '紅茶拿鐵', category: '美食飲料' },
+        players: [
+          { id: 'p1', name: '小狐狸', avatar: AVATARS[0], role: 'civilian', word: '珍珠奶茶', alive: true },
+          { id: 'p2', name: '熊貓君', avatar: AVATARS[1], role: 'civilian', word: '珍珠奶茶', alive: true },
+          { id: 'p3', name: '白兔兔', avatar: AVATARS[2], role: 'undercover', word: '紅茶拿鐵', alive: false },
+          { id: 'p4', name: '青蛙弟', avatar: AVATARS[3], role: 'civilian', word: '珍珠奶茶', alive: true },
+          { id: 'p5', name: '小獅子', avatar: AVATARS[4], role: 'civilian', word: '珍珠奶茶', alive: true }
+        ],
+        logs: [
+          { round: 1, playerId: 'p1', playerName: '小狐狸', text: '這是一種甜甜的冰飲料，要用粗吸管喝，裡面有QQ的東西！', time: '10:01' },
+          { round: 1, playerId: 'p2', playerName: '熊貓君', text: '喝起來有奶香跟茶味，咬起來黑黑QQ的很好吃。', time: '10:02' },
+          { round: 1, playerId: 'p3', playerName: '白兔兔', text: '這是甜甜的茶加濃濃鮮奶，滑滑順順不用咬，細吸管就能喝。', time: '10:02' },
+          { round: 1, playerId: 'p4', playerName: '青蛙弟', text: '飲料店最受歡迎，裡面有一顆一顆圓圓QQ的配料！', time: '10:03' },
+          { round: 1, playerId: 'p5', playerName: '小獅子', text: '我每次喝都要用粗吸管吸起來咬，甜滋滋的配料超讚。', time: '10:04' },
+          { round: 2, playerId: 'p1', playerName: '小狐狸', text: '喝完的時候杯底常常還剩幾顆黑黑圓圓的咬不完。', time: '10:06' },
+          { round: 2, playerId: 'p2', playerName: '熊貓君', text: '外國人來台灣都想喝這杯，重點是那個QQ咬勁！', time: '10:07' },
+          { round: 2, playerId: 'p3', playerName: '白兔兔', text: '裡面沒有加任何配料喔，就是純粹鮮奶跟紅茶混在一起。', time: '10:07' },
+          { round: 2, playerId: 'p4', playerName: '青蛙弟', text: '吸管太細會吸不起來，因為裡面顆粒圓圓大大的。', time: '10:08' },
+          { round: 2, playerId: 'p5', playerName: '小獅子', text: '咬久了嘴巴會有一點酸，但黑黑QQ的真的停不下來。', time: '10:09' }
+        ],
+        votes: [
+          { round: 1, voterId: 'p1', targetId: 'p3' },
+          { round: 1, voterId: 'p2', targetId: 'p3' },
+          { round: 1, voterId: 'p3', targetId: 'p4' },
+          { round: 1, voterId: 'p4', targetId: 'p3' },
+          { round: 1, voterId: 'p5', targetId: 'p2' },
+          { round: 2, voterId: 'p1', targetId: 'p3' },
+          { round: 2, voterId: 'p2', targetId: 'p3' },
+          { round: 2, voterId: 'p3', targetId: 'p5' },
+          { round: 2, voterId: 'p4', targetId: 'p3' },
+          { round: 2, voterId: 'p5', targetId: 'p3' }
+        ],
+        winner: 'civilian',
+        eliminatedOrder: ['p3']
+      };
+    }
+
+    /* ============================================================
+       4. APP STATE & PERSISTENCE
+       ============================================================ */
+    function loadSavedBank() {
+      try {
+        const raw = localStorage.getItem('uc_ai_wordbank_v1');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        }
+      } catch (e) { /* ignore */ }
+      return JSON.parse(JSON.stringify(DEFAULT_WORD_BANK));
+    }
+
+    function saveBank(bank) {
+      try {
+        localStorage.setItem('uc_ai_wordbank_v1', JSON.stringify(bank));
+      } catch (e) { /* ignore */ }
+    }
+
+    function loadSavedHistory() {
+      try {
+        const raw = localStorage.getItem('uc_ai_history_v1');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) return parsed;
+        }
+      } catch (e) { /* ignore */ }
+      return [];
+    }
+
+    function saveHistory(list) {
+      try {
+        localStorage.setItem('uc_ai_history_v1', JSON.stringify(list.slice(0, 12)));
+      } catch (e) { /* ignore */ }
+    }
+
+    function loadCustomBaseUrl() {
+      try { return localStorage.getItem('uc_ai_base_url_v1') || ''; } catch (e) { return ''; }
+    }
+    function saveCustomBaseUrl(url) {
+      try { localStorage.setItem('uc_ai_base_url_v1', url || ''); } catch (e) {}
+    }
+
+    const state = {
+      view: 'home', // 'home' | 'lobby' | 'play' | 'bank' | 'lab' | 'student-join'
+      mode: 'solo', // 'solo' | 'online-host' | 'online-guest'
+      teacherUnlocked: false,
+      studentLocked: false,
+      studentPreviewMode: false,
+      customBaseUrl: loadCustomBaseUrl(),
+      wordBank: loadSavedBank(),
+      history: loadSavedHistory(),
+
+      // User profile
+      myName: '小偵探',
+      myAvatarIdx: 0,
+      soloPlayerCount: 5,
+      selectedPairId: 'random',
+
+      // Online PeerJS + BroadcastChannel + Simulated Link Test state
+      peer: null,
+      bc: null,
+      roomCode: '',
+      joinCodeInput: '',
+      peerStatus: 'idle', // 'idle' | 'connecting' | 'ready' | 'local-only' | 'error'
+      peerError: '',
+      hostConn: null,
+      guestConns: {}, // peerId -> DataConnection
+      myPlayerId: 'p1',
+      simStudentOpen: false,
+      simStudentName: '5號小美',
+      simStudentAvatarIdx: 2,
+      simStudentId: null,
+      viewingAsSimStudent: false,
+
+      // Active game state
+      game: null, // { id, pair, players, phase, round, turnIndex, logs, votes, roundVotes, eliminatedOrder, winner, myWordRevealed }
+      clueInput: '',
+      aiThinking: false,
+      aiTimer: null,
+
+      // AI Lab state
+      labRecord: createDemoGameRecord(),
+      labStep: 1, // 1: 找規律, 2: 自動分群, 3: 找異常, 4: 軌跡與真相
+      labSelectedKeyword: null,
+      labRevealTruth: false,
+      labIncludeVotes: false,
+      labClusterAnim: 1 // 0 = mixed, 1 = clustered
+    };
+
+    /* ============================================================
+       5. UNSUPERVISED LEARNING ENGINE (Real Client-Side Math)
+       ============================================================ */
+    const STOP_WORDS = new Set([
+      '這', '是', '一', '種', '個', '的', '了', '在', '有', '和', '跟', '也', '都', '很', '超', '最',
+      '會', '要', '就', '把', '讓', '用', '可', '以', '不', '沒', '嗎', '喔', '呢', '吧', '啊', '哇',
+      '我', '你', '他', '她', '它', '大家', '我們', '時候', '東西', '起來', '裡面', '上面', '每次',
+      '常常', '感覺', '好像', '其實', '因為', '所以', '但是', '可是', '而且', '如果', '然後', '就是'
+    ]);
+
+    // Meaningful kid-friendly concept keywords to extract cleanly from Chinese sentences
+    const CONCEPT_DICT = [
+      '粗吸管', '細吸管', '吸管', 'QQ', '咬勁', '配料', '鮮奶', '紅茶', '奶香', '茶味', '黑黑', '圓圓', '顆粒', '杯底', '滑滑', '順口', '不用咬', '沒有加', '冰塊', '甜甜', '甜滋滋', '飲料',
+      '毛茸茸', '四隻腳', '條紋', '森林', '動物園', '家裡', '寵物', '喵喵', '吼叫', '大隻', '小隻', '魚乾', '毛線球', '鬍鬚', '王字',
+      '橡皮擦', '擦掉', '削鉛筆', '木頭', '墨水', '藍藍', '按一下', '簽名', '寫作業', '習作', '聯絡簿',
+      '夏天', '外皮', '綠綠', '紅紅', '橘色', '網子', '紋路', '水分', '多汁', '黑籽', '香味', '大菜刀',
+      '用手', '拍球', '籃框', '投籃', '用腳', '踢球', '球門', '守門員', '草地', '操場', '黑白',
+      '紅色', '白色', '雲梯', '水管', '滅火', '火災', '醫院', '醫生', '受傷', '生病', '十字', '擔架', '喔伊喔伊',
+      '白天', '晚上', '溫暖', '刺眼', '流汗', '彎彎', '香蕉', '中秋節', '星星', '東邊', '植物',
+      '冰天雪地', '翅膀', '不會飛', '游泳', '抓魚', '西裝', '生蛋', '全身白', '海豹', '泰迪熊', '肚子'
+    ];
+
+    function tokenizeChinese(text) {
+      if (!text) return [];
+      const clean = text.replace(/[，。！？、,.!?\s~～「」『』()（）]/g, '');
+      const tokens = [];
+      let remaining = clean;
+
+      // 1. Match known concept phrases first
+      CONCEPT_DICT.forEach((word) => {
+        if (clean.includes(word)) {
+          tokens.push(word);
+        }
+      });
+
+      // 2. Also add informative 2-char bigrams for any custom imported word banks!
+      for (let i = 0; i < remaining.length - 1; i++) {
+        const bg = remaining.slice(i, i + 2);
+        if (!STOP_WORDS.has(bg) && !STOP_WORDS.has(bg[0]) && !STOP_WORDS.has(bg[1])) {
+          // Avoid duplicating if already covered by concept dict
+          const covered = tokens.some((t) => t.includes(bg));
+          if (!covered) tokens.push(bg);
+        }
+      }
+      return tokens;
+    }
+
+    function analyzeGameUnsupervised(record, includeVotes = false) {
+      const players = record.players || [];
+      const logs = record.logs || [];
+      const votes = record.votes || [];
+      const n = players.length;
+      if (n === 0) return null;
+
+      // 1. Build per-player token bags
+      const playerTokens = {};
+      const globalTermDocs = {}; // term -> Set of playerIds
+      const globalTermCount = {};
+
+      players.forEach((p) => {
+        playerTokens[p.id] = {};
+      });
+
+      logs.forEach((entry) => {
+        if (!playerTokens[entry.playerId]) return;
+        const toks = tokenizeChinese(entry.text);
+        toks.forEach((t) => {
+          playerTokens[entry.playerId][t] = (playerTokens[entry.playerId][t] || 0) + 1;
+          globalTermCount[t] = (globalTermCount[t] || 0) + 1;
+          if (!globalTermDocs[t]) globalTermDocs[t] = new Set();
+          globalTermDocs[t].add(entry.playerId);
+        });
+      });
+
+      // Optionally include voting behavior features (who they voted for)
+      if (includeVotes && votes.length > 0) {
+        votes.forEach((v) => {
+          if (!playerTokens[v.voterId]) return;
+          const vTok = `投給:${v.targetId}`;
+          playerTokens[v.voterId][vTok] = (playerTokens[v.voterId][vTok] || 0) + 1.2;
+          if (!globalTermDocs[vTok]) globalTermDocs[vTok] = new Set();
+          globalTermDocs[vTok].add(v.voterId);
+        });
+      }
+
+      const vocab = Object.keys(globalTermDocs);
+
+      // 2. Build TF vectors & normalize
+      const vectors = {};
+      players.forEach((p) => {
+        const vec = vocab.map((term) => {
+          const tf = playerTokens[p.id][term] || 0;
+          // Give shared concepts slightly clearer weight so patterns shine
+          const df = globalTermDocs[term].size;
+          const w = df >= 2 ? 1.35 : 1.0;
+          return tf * w;
+        });
+        const norm = Math.sqrt(vec.reduce((acc, v) => acc + v * v, 0)) || 1;
+        vectors[p.id] = vec.map((v) => v / norm);
+      });
+
+      function cosineSim(a, b) {
+        if (!a || !b || a.length === 0) return 0;
+        let dot = 0;
+        for (let i = 0; i < a.length; i++) dot += a[i] * b[i];
+        return Math.max(0, Math.min(1, dot));
+      }
+
+      // 3. Pairwise similarity matrix
+      const simMatrix = {};
+      players.forEach((p1) => {
+        simMatrix[p1.id] = {};
+        players.forEach((p2) => {
+          simMatrix[p1.id][p2.id] = p1.id === p2.id ? 1 : cosineSim(vectors[p1.id], vectors[p2.id]);
+        });
+      });
+
+      // 4. Anomaly Score (average distance from all other players)
+      const avgSim = {};
+      players.forEach((p1) => {
+        let sum = 0;
+        let cnt = 0;
+        players.forEach((p2) => {
+          if (p1.id !== p2.id) {
+            sum += simMatrix[p1.id][p2.id];
+            cnt++;
+          }
+        });
+        avgSim[p1.id] = cnt > 0 ? sum / cnt : 0;
+      });
+
+      // Normalize anomaly scores to 0..100 for clear visual bars
+      const simValues = Object.values(avgSim);
+      const maxS = Math.max(...simValues, 0.01);
+      const minS = Math.min(...simValues, 0);
+      const anomalyScores = {};
+      players.forEach((p) => {
+        // Distance = 1 - avgSim
+        const rawDist = 1 - avgSim[p.id];
+        const rel = maxS > minS ? (maxS - avgSim[p.id]) / (maxS - minS) : 0;
+        // Blend absolute distance & relative rank so the outlier clearly stands out
+        const score = Math.round(Math.min(99, Math.max(12, rawDist * 55 + rel * 44)));
+        anomalyScores[p.id] = score;
+      });
+
+      // 5. K-Means / Medoid 2-Cluster Split (Unsupervised!)
+      // Find the two most dissimilar players as initial seeds (deterministic!)
+      let seedA = players[0].id;
+      let seedB = players[n - 1].id;
+      let lowestSim = 2;
+      for (let i = 0; i < n; i++) {
+        for (let j = i + 1; j < n; j++) {
+          const s = simMatrix[players[i].id][players[j].id];
+          if (s < lowestSim) {
+            lowestSim = s;
+            seedA = players[i].id;
+            seedB = players[j].id;
+          }
+        }
+      }
+
+      let centroidA = [...vectors[seedA]];
+      let centroidB = [...vectors[seedB]];
+      let clusterOf = {};
+
+      for (let iter = 0; iter < 8; iter++) {
+        const groupA = [];
+        const groupB = [];
+        players.forEach((p) => {
+          const sA = cosineSim(vectors[p.id], centroidA);
+          const sB = cosineSim(vectors[p.id], centroidB);
+          if (sA >= sB) {
+            clusterOf[p.id] = 0;
+            groupA.push(p.id);
+          } else {
+            clusterOf[p.id] = 1;
+            groupB.push(p.id);
+          }
+        });
+
+        // Recompute centroids
+        const avgVec = (ids) => {
+          if (ids.length === 0) return new Array(vocab.length).fill(0);
+          const out = new Array(vocab.length).fill(0);
+          ids.forEach((id) => {
+            vectors[id].forEach((v, idx) => { out[idx] += v; });
+          });
+          const norm = Math.sqrt(out.reduce((a, b) => a + b * b, 0)) || 1;
+          return out.map((v) => v / norm);
+        };
+        if (groupA.length > 0) centroidA = avgVec(groupA);
+        if (groupB.length > 0) centroidB = avgVec(groupB);
+      }
+
+      // Ensure Cluster 0 is ALWAYS the larger (Majority) cluster, Cluster 1 is Minority
+      const count0 = players.filter((p) => clusterOf[p.id] === 0).length;
+      const count1 = players.length - count0;
+      if (count1 > count0) {
+        players.forEach((p) => {
+          clusterOf[p.id] = clusterOf[p.id] === 0 ? 1 : 0;
+        });
+      }
+
+      // 6. Compute 2D coordinates for the visual Bubble Cluster Map
+      // Place Cluster 0 around left-center (33%, 50%) and Cluster 1 around right-center (75%, 50%)
+      // Fine-tune by similarity so closer speakers sit physically closer!
+      const c0Players = players.filter((p) => clusterOf[p.id] === 0);
+      const c1Players = players.filter((p) => clusterOf[p.id] === 1);
+      const coords = {};
+
+      c0Players.forEach((p, idx) => {
+        const angle = (idx / Math.max(1, c0Players.length)) * Math.PI * 2 - Math.PI / 2;
+        const radius = c0Players.length === 1 ? 0 : 14 + (anomalyScores[p.id] / 100) * 8;
+        coords[p.id] = {
+          cx: 32 + Math.cos(angle) * radius,
+          cy: 52 + Math.sin(angle) * (radius * 1.15),
+          // Scrambled initial positions for animation
+          mx: 20 + ((idx * 23 + 11) % 60),
+          my: 24 + ((idx * 31 + 17) % 52)
+        };
+      });
+
+      c1Players.forEach((p, idx) => {
+        const angle = (idx / Math.max(1, c1Players.length)) * Math.PI * 2;
+        const radius = c1Players.length === 1 ? 0 : 10 + (idx * 3);
+        coords[p.id] = {
+          cx: 76 + Math.cos(angle) * radius,
+          cy: 52 + Math.sin(angle) * radius,
+          mx: 30 + ((idx * 29 + 37) % 48),
+          my: 28 + ((idx * 19 + 23) % 44)
+        };
+      });
+
+      // 7. Shared patterns (keywords used by >= 2 players) & Unique anomaly keywords
+      const sharedPatterns = vocab
+        .filter((t) => !t.startsWith('投給:') && globalTermDocs[t].size >= 2)
+        .map((t) => ({
+          word: t,
+          playerIds: Array.from(globalTermDocs[t]),
+          count: globalTermCount[t]
+        }))
+        .sort((a, b) => b.playerIds.length - a.playerIds.length || b.count - a.count)
+        .slice(0, 12);
+
+      const uniqueWordsByPlayer = {};
+      players.forEach((p) => {
+        uniqueWordsByPlayer[p.id] = Object.keys(playerTokens[p.id])
+          .filter((t) => !t.startsWith('投給:') && globalTermDocs[t].size === 1)
+          .slice(0, 5);
+      });
+
+      // Most anomalous player
+      const sortedByAnomaly = [...players].sort((a, b) => anomalyScores[b.id] - anomalyScores[a.id]);
+      const topSuspect = sortedByAnomaly[0];
+
+      return {
+        players,
+        sharedPatterns,
+        uniqueWordsByPlayer,
+        simMatrix,
+        anomalyScores,
+        clusterOf,
+        coords,
+        topSuspect,
+        sortedByAnomaly
+      };
+    }
+
+    /* ============================================================
+       6. TOAST & MODAL HELPERS
+       ============================================================ */
+    function showToast(message, tone = 'indigo') {
+      const area = document.getElementById('toast-area');
+      if (!area) return;
+      const colors = {
+        indigo: 'bg-indigo-600 text-white',
+        emerald: 'bg-emerald-600 text-white',
+        amber: 'bg-amber-500 text-slate-950',
+        rose: 'bg-rose-600 text-white'
+      };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto px-4 py-3 rounded-2xl shadow-lg font-bold text-sm ${colors[tone] || colors.indigo} transition-all duration-300`;
+      el.textContent = message;
+      area.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(8px)';
+        setTimeout(() => el.remove(), 300);
+      }, 2800);
+    }
+
+    function openModal(htmlContent) {
+      const backdrop = document.getElementById('modal-backdrop');
+      const box = document.getElementById('modal-box');
+      if (!backdrop || !box) return;
+      box.innerHTML = htmlContent;
+      backdrop.classList.remove('hidden');
+    }
+
+    function closeModal() {
+      const backdrop = document.getElementById('modal-backdrop');
+      if (backdrop) backdrop.classList.add('hidden');
+    }
+
+    document.getElementById('modal-backdrop').addEventListener('click', (e) => {
+      if (e.target.id === 'modal-backdrop') closeModal();
+    });
+
+    /* ============================================================
+       7. PEERJS ONLINE MULTIPLAYER ENGINE
+       ============================================================ */
+    function generateRoomCode() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let code = '';
+      for (let i = 0; i < 4; i++) code += chars[Math.floor(Math.random() * chars.length)];
+      return code;
+    }
+
+    function cleanupPeer() {
+      try {
+        if (state.hostConn) state.hostConn.close();
+        Object.values(state.guestConns).forEach((c) => { try { c.close(); } catch (e) {} });
+        if (state.peer) state.peer.destroy();
+        if (state.bc) state.bc.close();
+      } catch (e) {}
+      state.peer = null;
+      state.bc = null;
+      state.hostConn = null;
+      state.guestConns = {};
+      state.peerStatus = 'idle';
+      state.peerError = '';
+      state.simStudentOpen = false;
+      state.simStudentId = null;
+      state.viewingAsSimStudent = false;
+    }
+
+    function openLocalChannel(code, onMsg) {
+      try {
+        if (typeof BroadcastChannel === 'undefined') return null;
+        const bc = new BroadcastChannel('uc-tw-room-' + code);
+        bc.onmessage = (ev) => {
+          if (ev && ev.data) onMsg(ev.data);
+        };
+        return bc;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function hostCreateOnlineRoom() {
+      cleanupPeer();
+      if (typeof Peer === 'undefined') {
+        state.peerStatus = 'error';
+        state.peerError = '無法載入連線模組，建議直接使用「單機 AI 同學模式」體驗！';
+        render();
+        return;
+      }
+      const code = generateRoomCode();
+      state.roomCode = code;
+      state.mode = 'online-host';
+      state.peerStatus = 'connecting';
+      state.peerError = '';
+      state.myPlayerId = 'host';
+
+      const hostPlayer = {
+        id: 'host',
+        name: state.myName.trim() || '老師主持人',
+        avatar: AVATARS[state.myAvatarIdx],
+        isHost: true,
+        isBot: false,
+        alive: true,
+        role: null,
+        word: ''
+      };
+
+      state.game = {
+        id: 'room-' + code,
+        pair: null,
+        players: [hostPlayer],
+        phase: 'lobby', // lobby | speak | vote | ended
+        round: 1,
+        turnIndex: 0,
+        logs: [],
+        votes: [],
+        roundVotes: {},
+        eliminatedOrder: [],
+        winner: null,
+        myWordRevealed: false
+      };
+
+      render();
+
+      // Local multi-tab channel works immediately even in offline/restricted environments
+      state.bc = openLocalChannel(code, (packet) => {
+        if (!packet || packet.from === 'host') return;
+        const virtualConn = {
+          peer: packet.peerId,
+          send: (payload) => {
+            if (state.bc) state.bc.postMessage({ from: 'host', to: packet.peerId, payload });
+          }
+        };
+        handleHostIncoming(virtualConn, packet.payload);
+      });
+
+      try {
+        if (typeof Peer === 'undefined') throw new Error('no-peer');
+        const peer = new Peer('uc-tw-' + code);
+        state.peer = peer;
+
+        const connectTimeout = setTimeout(() => {
+          if (state.peerStatus === 'connecting') {
+            state.peerStatus = 'local-only';
+            render();
+          }
+        }, 3500);
+
+        peer.on('open', () => {
+          clearTimeout(connectTimeout);
+          state.peerStatus = 'ready';
+          showToast(`房間 ${code} 已建立！可分享學生連結或按「測試學生連結」`, 'emerald');
+          render();
+        });
+
+        peer.on('connection', (conn) => {
+          conn.on('data', (msg) => handleHostIncoming(conn, msg));
+          conn.on('close', () => {
+            delete state.guestConns[conn.peer];
+            if (state.game && state.game.phase === 'lobby') {
+              state.game.players = state.game.players.filter((p) => p.id !== conn.peer);
+              broadcastPublicState();
+              render();
+            }
+          });
+        });
+
+        peer.on('error', () => {
+          clearTimeout(connectTimeout);
+          state.peerStatus = 'local-only';
+          render();
+        });
+      } catch (e) {
+        state.peerStatus = 'local-only';
+        render();
+      }
+    }
+
+    function guestJoinOnlineRoom(codeInput) {
+      const code = (codeInput || '').trim().toUpperCase();
+      if (code.length < 4) {
+        showToast('請輸入 4 碼房間號碼喔！', 'amber');
+        return;
+      }
+      cleanupPeer();
+      if (typeof Peer === 'undefined') {
+        state.peerStatus = 'error';
+        state.peerError = '無法載入連線模組，請使用單機模式體驗。';
+        render();
+        return;
+      }
+
+      state.roomCode = code;
+      state.mode = 'online-guest';
+      state.peerStatus = 'connecting';
+      state.peerError = '';
+      render();
+
+      const localPeerId = 'guest-' + Math.random().toString(36).slice(2, 8);
+      state.myPlayerId = localPeerId;
+      let joinedViaLocal = false;
+
+      // Try local BroadcastChannel first (works across tabs in the same browser!)
+      state.bc = openLocalChannel(code, (packet) => {
+        if (!packet || packet.from !== 'host') return;
+        if (packet.to && packet.to !== localPeerId) return;
+        if (!joinedViaLocal) {
+          joinedViaLocal = true;
+          state.peerStatus = 'ready';
+          state.hostConn = {
+            send: (payload) => {
+              if (state.bc) state.bc.postMessage({ from: 'guest', peerId: localPeerId, payload });
+            },
+            close: () => {}
+          };
+        }
+        handleGuestIncoming(packet.payload);
+      });
+
+      if (state.bc) {
+        state.bc.postMessage({
+          from: 'guest',
+          peerId: localPeerId,
+          payload: {
+            type: 'JOIN',
+            id: localPeerId,
+            name: state.myName.trim() || '小同學',
+            avatarIdx: state.myAvatarIdx
+          }
+        });
+      }
+
+      try {
+        if (typeof Peer === 'undefined') throw new Error('no-peer');
+        const peer = new Peer();
+        state.peer = peer;
+
+        peer.on('open', (id) => {
+          if (joinedViaLocal) return;
+          state.myPlayerId = id;
+          const conn = peer.connect('uc-tw-' + code, { reliable: true });
+          state.hostConn = conn;
+
+          conn.on('open', () => {
+            if (joinedViaLocal) return;
+            state.peerStatus = 'ready';
+            conn.send({
+              type: 'JOIN',
+              id,
+              name: state.myName.trim() || '小同學',
+              avatarIdx: state.myAvatarIdx
+            });
+            showToast(`成功加入房間 ${code}！`, 'emerald');
+            render();
+          });
+
+          conn.on('data', (msg) => handleGuestIncoming(msg));
+          conn.on('close', () => {
+            showToast('與主持人斷線了', 'rose');
+          });
+          conn.on('error', () => {
+            if (joinedViaLocal) return;
+            state.peerStatus = 'error';
+            state.peerError = `找不到房間 ${code}，請確認房號是否正確，或請老師確認房間已建立。`;
+            render();
+          });
+        });
+
+        peer.on('error', () => {
+          if (joinedViaLocal) return;
+          state.peerStatus = 'error';
+          state.peerError = '目前預覽環境限制跨裝置連線；若要直接測試學生連結，請回到大廳建立房間並點「🧪 測試學生連結（模擬平板）」！';
+          render();
+        });
+      } catch (e) {
+        if (!joinedViaLocal) {
+          state.peerStatus = 'error';
+          state.peerError = '無法建立跨裝置連線，請使用模擬學生平板或單機模式測試。';
+          render();
+        }
+      }
+    }
+
+    function handleHostIncoming(conn, msg) {
+      if (!state.game) return;
+      if (msg.type === 'JOIN') {
+        if (state.game.phase !== 'lobby') {
+          conn.send({ type: 'REJECT', reason: '遊戲已經開始囉！' });
+          return;
+        }
+        if (state.game.players.length >= 6) {
+          conn.send({ type: 'REJECT', reason: '房間已經滿人囉（最多 6 人）！' });
+          return;
+        }
+        state.guestConns[conn.peer] = conn;
+        const exists = state.game.players.find((p) => p.id === conn.peer);
+        if (!exists) {
+          state.game.players.push({
+            id: conn.peer,
+            name: msg.name || '小同學',
+            avatar: AVATARS[msg.avatarIdx % AVATARS.length] || AVATARS[1],
+            isHost: false,
+            isBot: false,
+            alive: true,
+            role: null,
+            word: ''
+          });
+        }
+        sfxPop();
+        broadcastPublicState();
+        render();
+      } else if (msg.type === 'SPEAK') {
+        submitClue(conn.peer, msg.text);
+      } else if (msg.type === 'VOTE') {
+        submitVote(conn.peer, msg.targetId);
+      }
+    }
+
+    function handleGuestIncoming(msg) {
+      if (msg.type === 'REJECT') {
+        showToast(msg.reason, 'rose');
+        cleanupPeer();
+        state.view = 'home';
+        render();
+        return;
+      }
+      if (msg.type === 'YOUR_SECRET') {
+        if (!state.game) state.game = {};
+        state.game.mySecretWord = msg.word;
+        state.game.myWordRevealed = false;
+        sfxPop();
+        render();
+        return;
+      }
+      if (msg.type === 'STATE_SYNC') {
+        const prevSecret = state.game ? state.game.mySecretWord : '';
+        const prevReveal = state.game ? state.game.myWordRevealed : false;
+        state.game = {
+          ...msg.publicGame,
+          mySecretWord: prevSecret,
+          myWordRevealed: prevReveal
+        };
+        if (state.game.phase === 'ended' && msg.fullRecord) {
+          state.labRecord = msg.fullRecord;
+          saveToHistory(msg.fullRecord);
+        }
+        if (state.game.phase !== 'lobby') {
+          state.view = 'play';
+        }
+        render();
+      }
+    }
+
+    function broadcastPublicState() {
+      if (state.mode !== 'online-host' || !state.game) return;
+      const isEnded = state.game.phase === 'ended';
+      const sanitizedPlayers = state.game.players.map((p) => ({
+        id: p.id,
+        name: p.name,
+        avatar: p.avatar,
+        isHost: p.isHost,
+        isBot: p.isBot,
+        alive: p.alive,
+        role: isEnded ? p.role : null,
+        word: isEnded ? p.word : ''
+      }));
+
+      const publicGame = {
+        id: state.game.id,
+        pair: isEnded ? state.game.pair : null,
+        players: sanitizedPlayers,
+        phase: state.game.phase,
+        round: state.game.round,
+        turnIndex: state.game.turnIndex,
+        logs: state.game.logs,
+        votes: state.game.votes,
+        roundVotes: state.game.roundVotes,
+        eliminatedOrder: state.game.eliminatedOrder,
+        winner: state.game.winner
+      };
+
+      const fullRecord = isEnded ? buildGameRecord(state.game) : null;
+
+      Object.values(state.guestConns).forEach((conn) => {
+        try {
+          conn.send({ type: 'STATE_SYNC', publicGame, fullRecord });
+        } catch (e) {}
+      });
+    }
+
+    /* ============================================================
+       8. GAMEPLAY CORE LOGIC (Solo AI + Online Host)
+       ============================================================ */
+    function pickWordPair() {
+      const bank = state.wordBank;
+      if (state.selectedPairId && state.selectedPairId.startsWith('cat:')) {
+        const cat = state.selectedPairId.slice(4);
+        const filtered = bank.filter((w) => w.category === cat);
+        if (filtered.length > 0) return filtered[Math.floor(Math.random() * filtered.length)];
+      } else if (state.selectedPairId && state.selectedPairId !== 'random') {
+        const found = bank.find((w) => w.id === state.selectedPairId);
+        if (found) return found;
+      }
+      return bank[Math.floor(Math.random() * bank.length)];
+    }
+
+    function startSoloGame() {
+      clearTimeout(state.aiTimer);
+      cleanupPeer();
+      state.mode = 'solo';
+      state.myPlayerId = 'p1';
+
+      const pair = pickWordPair();
+      const count = state.soloPlayerCount; // 4 or 5
+      const players = [];
+      const usedAvatarIdxs = new Set([state.myAvatarIdx]);
+
+      players.push({
+        id: 'p1',
+        name: state.myName.trim() || '我（小偵探）',
+        avatar: AVATARS[state.myAvatarIdx],
+        isHost: true,
+        isBot: false,
+        alive: true,
+        role: 'civilian',
+        word: pair.civilian
+      });
+
+      const botNames = ['小狐狸', '熊貓君', '白兔兔', '青蛙弟', '小獅子', '橘貓咪', '柴犬寶'];
+      let bIdx = 0;
+      for (let i = 1; i < count; i++) {
+        let avIdx = 0;
+        while (usedAvatarIdxs.has(avIdx) && avIdx < AVATARS.length) avIdx++;
+        usedAvatarIdxs.add(avIdx);
+        const av = AVATARS[avIdx % AVATARS.length];
+        players.push({
+          id: 'p' + (i + 1),
+          name: av.name || botNames[bIdx++],
+          avatar: av,
+          isHost: false,
+          isBot: true,
+          alive: true,
+          role: 'civilian',
+          word: pair.civilian
+        });
+      }
+
+      // Randomly pick 1 undercover (mostly a bot so user can also play detective, or 25% chance user is undercover!)
+      const undercoverIdx = Math.random() < 0.25 ? 0 : (1 + Math.floor(Math.random() * (count - 1)));
+      players[undercoverIdx].role = 'undercover';
+      players[undercoverIdx].word = pair.undercover;
+
+      state.game = {
+        id: 'solo-' + Date.now(),
+        pair,
+        players,
+        phase: 'speak', // speak | vote | ended
+        round: 1,
+        turnIndex: 0,
+        logs: [],
+        votes: [],
+        roundVotes: {},
+        eliminatedOrder: [],
+        winner: null,
+        mySecretWord: players[0].word,
+        myWordRevealed: false,
+        usedBotClues: new Set()
+      };
+
+      state.view = 'play';
+      state.clueInput = '';
+      sfxPop();
+      render();
+      maybeTriggerBotTurn();
+    }
+
+    function startOnlineGameAsHost() {
+      if (!state.game || state.game.players.length < 3) {
+        showToast('至少需要 3 位玩家才能開始喔！（可以先按「加入 AI 同學湊人數」）', 'amber');
+        return;
+      }
+      const pair = pickWordPair();
+      const players = state.game.players;
+      const undercoverIdx = Math.floor(Math.random() * players.length);
+
+      players.forEach((p, idx) => {
+        p.alive = true;
+        p.role = idx === undercoverIdx ? 'undercover' : 'civilian';
+        p.word = idx === undercoverIdx ? pair.undercover : pair.civilian;
+      });
+
+      state.game.pair = pair;
+      state.game.phase = 'speak';
+      state.game.round = 1;
+      state.game.turnIndex = 0;
+      state.game.logs = [];
+      state.game.votes = [];
+      state.game.roundVotes = {};
+      state.game.eliminatedOrder = [];
+      state.game.winner = null;
+      state.game.mySecretWord = players[0].word;
+      state.game.myWordRevealed = false;
+      state.game.usedBotClues = new Set();
+
+      // Send each guest ONLY their own secret word!
+      players.forEach((p) => {
+        if (!p.isHost && !p.isBot && state.guestConns[p.id]) {
+          state.guestConns[p.id].send({ type: 'YOUR_SECRET', word: p.word });
+        }
+      });
+
+      state.view = 'play';
+      broadcastPublicState();
+      sfxPop();
+      render();
+      maybeTriggerBotTurn();
+    }
+
+    function addBotToOnlineLobby() {
+      if (!state.game || state.game.players.length >= 5) {
+        showToast('房間人數已經夠多囉（最多 5 人最剛好）！', 'amber');
+        return;
+      }
+      const used = new Set(state.game.players.map((p) => p.avatar.id));
+      const av = AVATARS.find((a) => !used.has(a.id)) || AVATARS[state.game.players.length % AVATARS.length];
+      state.game.players.push({
+        id: 'bot-' + Date.now() + '-' + state.game.players.length,
+        name: av.name + '(AI)',
+        avatar: av,
+        isHost: false,
+        isBot: true,
+        alive: true,
+        role: null,
+        word: ''
+      });
+      sfxClick();
+      broadcastPublicState();
+      render();
+    }
+
+    function getAlivePlayers(game) {
+      return game.players.filter((p) => p.alive);
+    }
+
+    function getCurrentSpeaker(game) {
+      const alive = getAlivePlayers(game);
+      return alive[game.turnIndex] || null;
+    }
+
+    function submitClue(playerId, text) {
+      const game = state.game;
+      if (!game || game.phase !== 'speak') return;
+      const speaker = getCurrentSpeaker(game);
+      if (!speaker || speaker.id !== playerId) return;
+
+      const trimmed = (text || '').trim();
+      if (!trimmed) {
+        showToast('請先輸入一句形容詞或線索喔！', 'amber');
+        return;
+      }
+
+      const now = new Date();
+      const timeStr = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+
+      game.logs.push({
+        round: game.round,
+        playerId: speaker.id,
+        playerName: speaker.name,
+        text: trimmed,
+        time: timeStr
+      });
+
+      if (playerId === state.myPlayerId) {
+        state.clueInput = '';
+      }
+
+      sfxClick();
+
+      const alive = getAlivePlayers(game);
+      if (game.turnIndex + 1 < alive.length) {
+        game.turnIndex += 1;
+      } else {
+        // Move to voting phase!
+        game.phase = 'vote';
+        game.roundVotes = {};
+        showToast(`第 ${game.round} 輪發言結束！請投票選出最可疑的臥底`, 'indigo');
+      }
+
+      broadcastPublicState();
+      render();
+
+      if (game.phase === 'speak') {
+        maybeTriggerBotTurn();
+      } else if (game.phase === 'vote') {
+        maybeTriggerBotVotes();
+      }
+    }
+
+    function generateBotClue(bot, pair, usedSet) {
+      const pool = bot.role === 'undercover'
+        ? (pair.undClues && pair.undClues.length ? pair.undClues : [
+            `我拿到的東西跟「${pair.undercover[0]}」有一點關係，平常看得到！`,
+            `這個詞共有 ${pair.undercover.length} 個字，大家應該都有聽過。`,
+            `我覺得它跟別人說的有點像，但細節不太一樣喔。`
+          ])
+        : (pair.civClues && pair.civClues.length ? pair.civClues : [
+            `這個詞共有 ${pair.civilian.length} 個字，在生活裡很常見！`,
+            `我覺得它很有特色，小朋友通常都很喜歡。`,
+            `跟「${pair.civilian[0]}」有關，大家一定知道我在說什麼！`
+          ]);
+
+      const unused = pool.filter((c) => !usedSet.has(c));
+      const picked = unused.length > 0
+        ? unused[Math.floor(Math.random() * unused.length)]
+        : pool[Math.floor(Math.random() * pool.length)];
+      usedSet.add(picked);
+      return picked;
+    }
+
+    function maybeTriggerBotTurn() {
+      clearTimeout(state.aiTimer);
+      if (state.mode === 'online-guest') return;
+      const game = state.game;
+      if (!game || game.phase !== 'speak') return;
+      const speaker = getCurrentSpeaker(game);
+      if (!speaker || !speaker.isBot) return;
+
+      state.aiThinking = true;
+      render();
+
+      state.aiTimer = setTimeout(() => {
+        state.aiThinking = false;
+        const clue = generateBotClue(speaker, game.pair, game.usedBotClues || new Set());
+        submitClue(speaker.id, clue);
+      }, 950);
+    }
+
+    function maybeTriggerBotVotes() {
+      if (state.mode === 'online-guest') return;
+      const game = state.game;
+      if (!game || game.phase !== 'vote') return;
+
+      const alive = getAlivePlayers(game);
+      const bots = alive.filter((p) => p.isBot && !game.roundVotes[p.id]);
+      if (bots.length === 0) return;
+
+      // Bots use a simple similarity heuristic (just like a mini detective!)
+      const tempRecord = buildGameRecord(game);
+      const analysis = analyzeGameUnsupervised(tempRecord, false);
+
+      bots.forEach((bot, idx) => {
+        setTimeout(() => {
+          if (!state.game || state.game.phase !== 'vote' || state.game.roundVotes[bot.id]) return;
+          const candidates = alive.filter((p) => p.id !== bot.id);
+          let target = candidates[Math.floor(Math.random() * candidates.length)];
+          if (analysis && bot.role === 'civilian' && Math.random() < 0.72) {
+            // Civilian bots tend to vote for whoever has high anomaly score
+            const sorted = [...candidates].sort((a, b) => (analysis.anomalyScores[b.id] || 0) - (analysis.anomalyScores[a.id] || 0));
+            target = sorted[0];
+          }
+          submitVote(bot.id, target.id);
+        }, 450 + idx * 350);
+      });
+    }
+
+    function submitVote(voterId, targetId) {
+      const game = state.game;
+      if (!game || game.phase !== 'vote') return;
+      if (game.roundVotes[voterId]) return;
+
+      game.roundVotes[voterId] = targetId;
+      game.votes.push({ round: game.round, voterId, targetId });
+      sfxClick();
+
+      const alive = getAlivePlayers(game);
+      const allVoted = alive.every((p) => Boolean(game.roundVotes[p.id]));
+
+      if (allVoted) {
+        resolveRoundVotes();
+      } else {
+        broadcastPublicState();
+        render();
+      }
+    }
+
+    function resolveRoundVotes() {
+      const game = state.game;
+      const tally = {};
+      Object.values(game.roundVotes).forEach((tid) => {
+        tally[tid] = (tally[tid] || 0) + 1;
+      });
+
+      const entries = Object.entries(tally).sort((a, b) => b[1] - a[1]);
+      const topCount = entries[0][1];
+      const topIds = entries.filter((e) => e[1] === topCount).map((e) => e[0]);
+
+      if (topIds.length === 1) {
+        const outPlayer = game.players.find((p) => p.id === topIds[0]);
+        if (outPlayer) {
+          outPlayer.alive = false;
+          game.eliminatedOrder.push(outPlayer.id);
+          showToast(`🗳️ ${outPlayer.name} 獲得最高票，出局了！`, 'rose');
+          sfxAlert();
+
+          if (outPlayer.role === 'undercover') {
+            finishGame('civilian');
+            return;
+          }
+        }
+      } else {
+        showToast('平票！這回合無人出局，進入下一輪發言！', 'amber');
+      }
+
+      const alive = getAlivePlayers(game);
+      const aliveUndercover = alive.filter((p) => p.role === 'undercover');
+      if (aliveUndercover.length === 0) {
+        finishGame('civilian');
+        return;
+      }
+      if (alive.length <= 2) {
+        finishGame('undercover');
+        return;
+      }
+
+      // Next round
+      game.round += 1;
+      game.phase = 'speak';
+      game.turnIndex = 0;
+      game.roundVotes = {};
+      broadcastPublicState();
+      render();
+      maybeTriggerBotTurn();
+    }
+
+    function buildGameRecord(game) {
+      return {
+        id: game.id,
+        createdAt: new Date().toLocaleString('zh-TW'),
+        pair: game.pair,
+        players: game.players.map((p) => ({
+          id: p.id,
+          name: p.name,
+          avatar: p.avatar,
+          role: p.role,
+          word: p.word,
+          alive: p.alive
+        })),
+        logs: [...game.logs],
+        votes: [...game.votes],
+        winner: game.winner,
+        eliminatedOrder: [...game.eliminatedOrder]
+      };
+    }
+
+    function saveToHistory(record) {
+      if (!record || !record.id) return;
+      state.history = [record, ...state.history.filter((h) => h.id !== record.id)].slice(0, 12);
+      saveHistory(state.history);
+    }
+
+    function finishGame(winner) {
+      const game = state.game;
+      game.phase = 'ended';
+      game.winner = winner;
+      const rec = buildGameRecord(game);
+      state.labRecord = rec;
+      state.labRevealTruth = false;
+      state.labStep = 1;
+      saveToHistory(rec);
+      broadcastPublicState();
+      sfxWin();
+      try {
+        if (typeof confetti === 'function') {
+          confetti({ particleCount: 90, spread: 70, origin: { y: 0.6 } });
+        }
+      } catch (e) {}
+      render();
+    }
+
+    /* ============================================================
+       9. QUESTION BANK IMPORT (URL / CSV / JSON / Paste)
+       ============================================================ */
+    function parseWordPairsText(rawText) {
+      const trimmed = (rawText || '').trim();
+      if (!trimmed) return [];
+
+      // Try JSON first
+      if (trimmed.startsWith('[') || trimmed.startsWith('{')) {
+        try {
+          const data = JSON.parse(trimmed);
+          const arr = Array.isArray(data) ? data : (data.pairs || data.words || []);
+          return arr
+            .filter((item) => item && (item.civilian || item.wordA || item['平民詞']) && (item.undercover || item.wordB || item['臥底詞']))
+            .map((item, idx) => ({
+              id: 'imp-' + Date.now() + '-' + idx,
+              category: item.category || item['分類'] || '網路匯入',
+              civilian: String(item.civilian || item.wordA || item['平民詞']).trim(),
+              undercover: String(item.undercover || item.wordB || item['臥底詞']).trim(),
+              civClues: Array.isArray(item.civClues) ? item.civClues : [],
+              undClues: Array.isArray(item.undClues) ? item.undClues : []
+            }));
+        } catch (e) { /* fall through to CSV */ }
+      }
+
+      // Parse CSV / lines: 平民詞,臥底詞,分類(optional)
+      const lines = trimmed.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+      const out = [];
+      lines.forEach((line, idx) => {
+        const cols = line.split(/[,\t，]+/).map((c) => c.replace(/^["']|["']$/g, '').trim());
+        if (cols.length >= 2) {
+          // Skip header row
+          if (idx === 0 && (cols[0].includes('平民') || cols[0].toLowerCase() === 'civilian')) return;
+          if (cols[0] && cols[1]) {
+            out.push({
+              id: 'csv-' + Date.now() + '-' + idx,
+              category: cols[2] || '匯入題庫',
+              civilian: cols[0],
+              undercover: cols[1],
+              civClues: [],
+              undClues: []
+            });
+          }
+        }
+      });
+      return out;
+    }
+
+    async function importBankFromUrl(url) {
+      const cleanUrl = (url || '').trim();
+      if (!cleanUrl.startsWith('https://')) {
+        showToast('請輸入以 https:// 開頭的公開網址（例如 Google 試算表發佈的 CSV 連結）', 'amber');
+        return;
+      }
+      showToast('正在從網路讀取題庫...', 'indigo');
+      try {
+        const resp = await fetch(cleanUrl);
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        const text = await resp.text();
+        const parsed = parseWordPairsText(text);
+        if (parsed.length === 0) {
+          showToast('有讀到檔案，但找不到「平民詞,臥底詞」格式喔！', 'amber');
+          return;
+        }
+        state.wordBank = [...parsed, ...state.wordBank];
+        saveBank(state.wordBank);
+        sfxPop();
+        showToast(`🎉 成功從網路匯入 ${parsed.length} 組題目！`, 'emerald');
+        render();
+      } catch (e) {
+        showToast('無法直接抓取該網址（網站可能未開放公開存取），請改用「貼上文字」或「上傳 CSV」匯入！', 'rose');
+      }
+    }
+
+    function exportRecordJSON(record) {
+      try {
+        const blob = new Blob([JSON.stringify(record, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `誰是臥底軌跡_${record.pair ? record.pair.civilian : '紀錄'}.json`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showToast('已匯出對話與投票軌跡檔！', 'emerald');
+      } catch (e) {
+        showToast('匯出失敗，請稍後再試', 'rose');
+      }
+    }
+
+    /* ============================================================
+       10. RENDER VIEWS
+       ============================================================ */
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function renderHome() {
+      const avatarButtons = AVATARS.map((av, idx) => `
+        <button type="button" data-action="pick-avatar" data-idx="${idx}"
+          class="btn-bounce w-12 h-12 rounded-2xl text-2xl flex items-center justify-center border-2 ${state.myAvatarIdx === idx ? 'border-indigo-600 bg-indigo-50 scale-110 shadow' : 'border-slate-200 bg-white hover:border-indigo-300'}">
+          ${av.emoji}
+        </button>
+      `).join('');
+
+      const categories = Array.from(new Set(state.wordBank.map((w) => w.category).filter(Boolean)));
+      const pairOptions = state.teacherUnlocked
+        ? `<option value="random">🎲 全部隨機抽題（共 ${state.wordBank.length} 組）</option>` +
+          state.wordBank.map((w) => `<option value="${escapeHtml(w.id)}" ${state.selectedPairId === w.id ? 'selected' : ''}>[${escapeHtml(w.category)}] ${escapeHtml(w.civilian)} vs ${escapeHtml(w.undercover)}</option>`).join('')
+        : `<option value="random">🎲 隨機抽題（題庫已隱藏防偷看）</option>` +
+          categories.map((cat) => `<option value="cat:${escapeHtml(cat)}" ${state.selectedPairId === 'cat:' + cat ? 'selected' : ''}>📂 只抽「${escapeHtml(cat)}」主題</option>`).join('');
+
+      return `
+        <div class="space-y-6">
+          <!-- Hero Banner -->
+          <section class="soft-card p-6 sm:p-8 bg-gradient-to-br from-indigo-600 via-indigo-700 to-violet-700 text-white border-0 relative overflow-hidden">
+            <div class="relative z-10 grid md:grid-cols-12 gap-6 items-center">
+              <div class="md:col-span-8 space-y-3">
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-400 text-slate-900 font-black text-xs">
+                  ✨ 國小 AI 素養互動教具
+                </span>
+                <h2 class="text-2xl sm:text-4xl font-black leading-tight">
+                  不用傳手機！連線玩「誰是臥底」<br class="hidden sm:inline" />再用 AI 偵探看懂非監督式學習
+                </h2>
+                <p class="text-indigo-100 text-sm sm:text-base max-w-2xl leading-relaxed">
+                  4～5 人各自看自己的秘密詞彙，系統自動記下每一句對話與投票軌跡。遊戲結束後，一鍵啟動「AI 小偵探」，用泡泡地圖帶孩子親眼看見 <b>找規律 → 自動分群 → 找異常</b>！
+                </p>
+                <div class="flex flex-wrap gap-3 pt-2">
+                  <button type="button" data-action="start-solo" class="btn-bounce px-5 py-3 rounded-2xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-base shadow-lg">
+                    🎮 立刻開始（與 AI 同學試玩）
+                  </button>
+                  <button type="button" data-action="open-demo-lab" class="btn-bounce px-5 py-3 rounded-2xl bg-white/15 hover:bg-white/25 text-white font-bold text-base border border-white/30">
+                    🔬 直接看 AI 偵探分析範例
+                  </button>
+                </div>
+              </div>
+              <div class="md:col-span-4 flex justify-center">
+                <div class="w-44 h-44 rounded-3xl bg-white/15 backdrop-blur border border-white/25 flex flex-col items-center justify-center p-4 animate-float">
+                  <div class="text-6xl mb-2">🕵️‍♀️</div>
+                  <div class="text-xs font-bold bg-emerald-400 text-slate-950 px-3 py-1 rounded-full whitespace-nowrap">找規律・分群・找異常</div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Player Setup + Two Modes -->
+          <div class="grid lg:grid-cols-12 gap-6">
+            <!-- Left: Profile & Solo Setup -->
+            <section class="lg:col-span-6 soft-card p-6 space-y-5">
+              <div class="flex items-center gap-2">
+                <span class="text-2xl">🪪</span>
+                <h3 class="text-xl font-black text-slate-900">1. 先選你的偵探造型</h3>
+              </div>
+
+              <div>
+                <label class="block text-sm font-bold text-slate-700 mb-1.5" for="input-my-name">你的名字（或座號暱稱）</label>
+                <input id="input-my-name" type="text" maxlength="10" value="${escapeHtml(state.myName)}"
+                  class="focus-ring w-full px-4 py-3 rounded-2xl border-2 border-slate-200 font-bold text-slate-900 text-base"
+                  placeholder="例如：3號小明" />
+              </div>
+
+              <div>
+                <div class="text-sm font-bold text-slate-700 mb-2">選一隻代表你的動物</div>
+                <div class="flex flex-wrap gap-2">${avatarButtons}</div>
+              </div>
+
+              <div class="pt-2 border-t-2 border-slate-100 space-y-3">
+                <div class="flex items-center justify-between">
+                  <span class="text-sm font-bold text-slate-700">單機體驗人數</span>
+                  <div class="flex gap-2">
+                    <button type="button" data-action="set-count" data-count="4" class="btn-bounce px-4 py-1.5 rounded-xl font-black text-sm ${state.soloPlayerCount === 4 ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-700'}">4 人局</button>
+                    <button type="button" data-action="set-count" data-count="5" class="btn-bounce px-4 py-1.5 rounded-xl font-black text-sm ${state.soloPlayerCount === 5 ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-700'}">5 人局</button>
+                  </div>
+                </div>
+
+                <div>
+                  <label class="block text-sm font-bold text-slate-700 mb-1.5" for="select-pair">${state.teacherUnlocked ? '選擇題目（教師已解鎖）' : '選擇抽題主題（詞彙內容已隱藏）'}</label>
+                  <select id="select-pair" class="focus-ring w-full px-4 py-2.5 rounded-2xl border-2 border-slate-200 font-bold text-sm bg-white">
+                    ${pairOptions}
+                  </select>
+                </div>
+
+                <button type="button" data-action="start-solo" class="btn-bounce w-full py-3.5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-black text-base shadow-md">
+                  🤖 單機開局（跟 ${state.soloPlayerCount - 1} 位 AI 同學一起玩）
+                </button>
+              </div>
+            </section>
+
+            <!-- Right: Online Multiplayer Room -->
+            <section class="lg:col-span-6 soft-card p-6 space-y-5 flex flex-col justify-between">
+              <div class="space-y-4">
+                <div class="flex items-center gap-2">
+                  <span class="text-2xl">🌐</span>
+                  <h3 class="text-xl font-black text-slate-900">2. 多人線上連線（各自看詞）</h3>
+                </div>
+                <p class="text-sm text-slate-600 leading-relaxed">
+                  4～5 位同學各自用平板或手機加入同一個房號，每個人的螢幕<b>只會顯示自己的秘密詞彙</b>，不用傳手機，系統自動同步所有發言與投票紀錄！
+                </p>
+
+                <div class="p-4 rounded-2xl bg-indigo-50 border-2 border-indigo-100 space-y-3">
+                  <div class="font-black text-indigo-900 text-sm">👑 我是主持人（老師或組長）</div>
+                  <button type="button" data-action="host-room" class="btn-bounce w-full py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-black text-base shadow">
+                    ✨ 建立線上房間並取得 4 碼房號
+                  </button>
+                </div>
+
+                <div class="p-4 rounded-2xl bg-teal-50 border-2 border-teal-100 space-y-3">
+                  <div class="font-black text-teal-900 text-sm">🙋 我是玩家（輸入房號加入）</div>
+                  <div class="flex gap-2">
+                    <input id="input-join-code" type="text" maxlength="4" value="${escapeHtml(state.joinCodeInput)}"
+                      class="focus-ring flex-1 px-4 py-2.5 rounded-2xl border-2 border-teal-200 font-black text-center text-lg uppercase tracking-widest bg-white"
+                      placeholder="例如 A7K9" />
+                    <button type="button" data-action="join-room" class="btn-bounce px-5 py-2.5 rounded-2xl bg-teal-600 hover:bg-teal-700 text-white font-black text-base shadow">
+                      加入
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-900 leading-relaxed">
+                💡 <b>教室使用小提醒：</b>若想直接在單機預覽完整功能，點左邊「單機開局」或上方「🔬 AI 實驗室」就能馬上操作！
+              </div>
+            </section>
+          </div>
+        </div>
+      `;
+    }
+
+
+    function getEffectiveBaseUrl() {
+      const custom = (state.customBaseUrl || '').trim();
+      if (custom.startsWith('http://') || custom.startsWith('https://')) {
+        return custom.split('#')[0].split('?')[0];
+      }
+      try {
+        const href = window.location.href || '';
+        if (href.startsWith('http://') || href.startsWith('https://')) {
+          return href.split('#')[0].split('?')[0];
+        }
+      } catch (e) {}
+      return '';
+    }
+
+    function getStudentInviteUrl(roomCode) {
+      const base = getEffectiveBaseUrl();
+      const hash = `#room=${encodeURIComponent(roomCode)}&role=student`;
+      return base ? (base + hash) : hash;
+    }
+
+    function copyTextSafe(text, successMsg) {
+      const done = () => {
+        sfxPop();
+        showToast(successMsg || '已複製到剪貼簿！', 'emerald');
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done).catch(() => {
+          fallbackCopy(text);
+          done();
+        });
+      } else {
+        fallbackCopy(text);
+        done();
+      }
+    }
+
+    function fallbackCopy(text) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+      } catch (e) {}
+    }
+
+    function openQrModal(roomCode) {
+      const url = getStudentInviteUrl(roomCode);
+      const isFullUrl = url.startsWith('http://') || url.startsWith('https://');
+      openModal(`
+        <div class="text-center space-y-4">
+          <div class="flex items-center justify-between">
+            <span class="px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 font-black text-xs">🔒 學生專用連結（已隱藏題庫）</span>
+            <button type="button" id="btn-close-qr" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 font-black text-slate-600">✕</button>
+          </div>
+          <h3 class="text-xl font-black text-slate-900">請同學掃描加入房間</h3>
+          <div class="text-4xl font-black tracking-widest text-indigo-600">${escapeHtml(roomCode)}</div>
+          <div class="flex justify-center py-2">
+            <div id="qr-canvas-holder" class="p-4 bg-white rounded-2xl border-2 border-indigo-100 shadow-inner"></div>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs font-mono break-all text-slate-700 select-all">
+            ${escapeHtml(url)}
+          </div>
+          ${!isFullUrl ? `
+            <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 text-left leading-relaxed">
+              💡 <b>小提醒：</b>目前為本機預覽模式。只要把這個單一 HTML 檔案上傳到 <b>GitHub Pages / Netlify / 學校網站</b>，再把網址貼回主持人等待室的「網頁網址」欄，就能產生給學生直接點擊的完整 QR Code 喔！
+            </div>
+          ` : ''}
+          <button type="button" id="btn-modal-copy-link" class="btn-bounce w-full py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-black text-sm">
+            📋 複製學生專用連結
+          </button>
+        </div>
+      `);
+
+      setTimeout(() => {
+        const holder = document.getElementById('qr-canvas-holder');
+        if (holder && typeof QRCode !== 'undefined') {
+          try {
+            holder.innerHTML = '';
+            new QRCode(holder, { text: url, width: 200, height: 200, colorDark: '#1E293B', colorLight: '#FFFFFF' });
+          } catch (e) {
+            holder.innerHTML = '<div class="text-xs text-slate-500 p-4">無法產生 QR Code，請直接複製上方連結</div>';
+          }
+        }
+        const closeBtn = document.getElementById('btn-close-qr');
+        if (closeBtn) closeBtn.addEventListener('click', closeModal);
+        const copyBtn = document.getElementById('btn-modal-copy-link');
+        if (copyBtn) copyBtn.addEventListener('click', () => copyTextSafe(url, '✅ 已複製學生專用連結（自動隱藏題庫）！'));
+      }, 30);
+    }
+
+    function renderStudentJoinScreen() {
+      const avatarButtons = AVATARS.map((av, idx) => `
+        <button type="button" data-action="pick-avatar" data-idx="${idx}"
+          class="btn-bounce w-12 h-12 rounded-2xl text-2xl flex items-center justify-center border-2 ${state.myAvatarIdx === idx ? 'border-teal-600 bg-teal-50 scale-110 shadow' : 'border-slate-200 bg-white hover:border-teal-300'}">
+          ${av.emoji}
+        </button>
+      `).join('');
+
+      return `
+        <div class="max-w-lg mx-auto space-y-5">
+          ${state.studentPreviewMode ? `
+            <div class="p-3.5 rounded-2xl bg-amber-100 border-2 border-amber-300 flex items-center justify-between gap-2">
+              <span class="text-xs font-black text-amber-950">👀 老師預覽模式：學生開連結只會看到這個畫面，完全看不到「📚 題庫」！</span>
+              <button type="button" data-action="exit-student-preview" class="btn-bounce shrink-0 px-3 py-1.5 rounded-xl bg-amber-500 text-slate-950 font-black text-xs">
+                返回主持人房間
+              </button>
+            </div>
+          ` : ''}
+
+          <section class="soft-card p-6 sm:p-8 space-y-5 border-teal-200">
+            <div class="text-center space-y-2">
+              <span class="inline-block px-3 py-1 rounded-full bg-teal-100 text-teal-800 font-black text-xs">
+                🎒 學生專用入口（題庫已鎖定隱藏）
+              </span>
+              <h2 class="text-2xl font-black text-slate-900">準備加入「誰是臥底」教室！</h2>
+              <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-2xl bg-indigo-50 border border-indigo-200">
+                <span class="text-xs font-bold text-slate-500">房間號碼</span>
+                <span class="text-2xl font-black tracking-widest text-indigo-700">${escapeHtml(state.joinCodeInput || state.roomCode)}</span>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-sm font-bold text-slate-700 mb-1.5" for="input-my-name">1. 輸入你的名字或座號</label>
+              <input id="input-my-name" type="text" maxlength="10" value="${escapeHtml(state.myName)}"
+                class="focus-ring w-full px-4 py-3 rounded-2xl border-2 border-slate-200 font-bold text-slate-900 text-base"
+                placeholder="例如：5號小美" />
+            </div>
+
+            <div>
+              <div class="text-sm font-bold text-slate-700 mb-2">2. 選一隻可愛動物代表你</div>
+              <div class="flex flex-wrap gap-2 justify-center">${avatarButtons}</div>
+            </div>
+
+            <button type="button" data-action="student-enter-room" class="btn-bounce w-full py-4 rounded-2xl bg-teal-600 hover:bg-teal-700 text-white font-black text-lg shadow-lg">
+              🚀 進入房間等待發牌！
+            </button>
+          </section>
+        </div>
+      `;
+    }
+
+    function renderLobby() {
+      const isHost = state.mode === 'online-host';
+      const players = state.game ? state.game.players : [];
+
+      return `
+        <div class="max-w-3xl mx-auto space-y-6">
+          <div class="soft-card p-6 sm:p-8 text-center space-y-4">
+            <span class="inline-block px-3 py-1 rounded-full bg-indigo-100 text-indigo-800 font-black text-xs">
+              ${isHost ? '👑 主持人等待室' : '🙋 玩家等待室'}
+            </span>
+
+            <div class="space-y-1">
+              <div class="text-sm font-bold text-slate-500">房間號碼（請同學輸入這 4 碼）</div>
+              <div class="text-5xl font-black tracking-widest text-indigo-600 select-all">${escapeHtml(state.roomCode)}</div>
+            </div>
+
+            ${isHost ? (() => {
+              const inviteUrl = getStudentInviteUrl(state.roomCode);
+              const isFullUrl = inviteUrl.startsWith('http://') || inviteUrl.startsWith('https://');
+              return `
+                <div class="p-4 rounded-2xl bg-emerald-50 border-2 border-emerald-200 text-left space-y-3">
+                  <div class="flex items-center justify-between flex-wrap gap-2">
+                    <div class="font-black text-emerald-950 text-sm">🔒 分享給學生的專屬連結（學生端完全隱藏題庫）</div>
+                    <div class="flex gap-1.5 flex-wrap">
+                      <button type="button" data-action="toggle-sim-student" class="btn-bounce px-3 py-1 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs shadow-sm">
+                        🧪 ${state.simStudentOpen ? '收合模擬學生平板' : '立刻測試學生連結（模擬平板）'}
+                      </button>
+                      <button type="button" data-action="preview-student-view" class="btn-bounce px-3 py-1 rounded-xl bg-white hover:bg-emerald-100 border border-emerald-300 text-emerald-800 font-black text-xs">
+                        👀 全螢幕預覽學生端
+                      </button>
+                    </div>
+                  </div>
+                  <div class="flex flex-col sm:flex-row gap-2">
+                    <input type="text" readonly value="${escapeHtml(inviteUrl)}"
+                      class="flex-1 px-3 py-2 rounded-xl bg-white border border-emerald-200 text-xs font-mono text-slate-700 select-all" />
+                    <div class="flex gap-2 shrink-0">
+                      <button type="button" data-action="copy-student-link" class="btn-bounce px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs shadow">
+                        📋 複製連結
+                      </button>
+                      <button type="button" data-action="show-qr" class="btn-bounce px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-black text-xs shadow">
+                        📱 QR Code
+                      </button>
+                    </div>
+                  </div>
+                  ${!isFullUrl ? `
+                    <div class="pt-1 space-y-1.5">
+                      <div class="text-xs text-emerald-900">
+                        💡 <b>發佈成教室網址：</b>把這個網頁檔放到 GitHub Pages / Netlify 後，將網址貼到下方即可產生完整可點擊連結：
+                      </div>
+                      <input id="input-base-url" type="url" value="${escapeHtml(state.customBaseUrl)}"
+                        placeholder="https://你的網站/undercover_ai_detective.html"
+                        class="focus-ring w-full px-3 py-1.5 rounded-xl bg-white border border-emerald-200 text-xs font-medium" />
+                    </div>
+                  ` : ''}
+                </div>
+              `;
+            })() : ''}
+
+            ${state.peerStatus === 'connecting' ? `
+              <div class="p-3 rounded-2xl bg-amber-50 text-amber-800 font-bold text-sm">⏳ 正在啟動連線房間，請稍候...</div>
+            ` : ''}
+
+            ${state.peerStatus === 'local-only' ? `
+              <div class="p-3.5 rounded-2xl bg-sky-50 border border-sky-200 text-sky-900 text-xs font-bold text-left leading-relaxed">
+                🟢 <b>房間已就緒（預覽測試模式）：</b>目前預覽視窗限制外部跨裝置連線，但你可以直接點上方 <b>「🧪 立刻測試學生連結（模擬平板）」</b> 實測學生點連結加入、自動隱藏題庫與各自看詞！正式上課時將此 HTML 檔放到 GitHub Pages / Netlify 即可跨平板連線。
+              </div>
+            ` : ''}
+
+            ${isHost && state.simStudentOpen ? `
+              <div class="p-4 sm:p-5 rounded-3xl bg-slate-900 text-white text-left space-y-3 border-4 border-slate-700 shadow-xl">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-xs font-black text-emerald-400">📱 模擬學生平板（已套用學生連結）</span>
+                  <span class="text-[11px] px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-200 font-bold">🚫 已隱藏「📚 題庫」</span>
+                </div>
+                <div class="px-3 py-1.5 rounded-xl bg-slate-800 text-[11px] font-mono text-slate-300 truncate">
+                  🔒 ${escapeHtml(getStudentInviteUrl(state.roomCode))}
+                </div>
+                <div class="bg-white text-slate-900 rounded-2xl p-4 space-y-3">
+                  <div class="flex items-center justify-between">
+                    <span class="text-xs font-black px-2.5 py-1 rounded-full bg-teal-100 text-teal-800">🎒 學生專用入口</span>
+                    <span class="text-xs font-black text-indigo-700">自動帶入房號：${escapeHtml(state.roomCode)}</span>
+                  </div>
+                  <div class="grid sm:grid-cols-2 gap-2.5">
+                    <input id="input-sim-name" type="text" maxlength="10" value="${escapeHtml(state.simStudentName)}"
+                      class="focus-ring px-3 py-2 rounded-xl border-2 border-slate-200 font-bold text-sm" placeholder="輸入模擬學生名字" />
+                    <div class="flex items-center gap-1 overflow-x-auto">
+                      ${AVATARS.slice(0, 6).map((av, idx) => `
+                        <button type="button" data-action="pick-sim-avatar" data-idx="${idx}"
+                          class="w-9 h-9 rounded-xl text-lg shrink-0 border-2 ${state.simStudentAvatarIdx === idx ? 'border-teal-600 bg-teal-50' : 'border-slate-200'}">
+                          ${av.emoji}
+                        </button>
+                      `).join('')}
+                    </div>
+                  </div>
+                  <button type="button" data-action="sim-student-join" class="btn-bounce w-full py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-black text-sm shadow">
+                    🚀 模擬這位學生點擊連結加入房間！
+                  </button>
+                </div>
+              </div>
+            ` : ''}
+
+            ${state.peerStatus === 'error' ? `
+              <div class="p-4 rounded-2xl bg-rose-50 border-2 border-rose-200 text-rose-800 text-sm font-bold space-y-2">
+                <div>⚠️ ${escapeHtml(state.peerError)}</div>
+                <button type="button" data-action="start-solo" class="btn-bounce px-4 py-2 rounded-xl bg-indigo-600 text-white font-black text-sm">
+                  改用「單機 AI 同學模式」立刻玩
+                </button>
+              </div>
+            ` : ''}
+
+            <div class="pt-2">
+              <div class="text-sm font-bold text-slate-600 mb-3">目前已加入玩家（${players.length} / 5 人）</div>
+              <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                ${players.map((p) => `
+                  <div class="p-3 rounded-2xl border-2 border-slate-200 bg-slate-50 flex items-center gap-2.5">
+                    <span class="text-2xl">${p.avatar.emoji}</span>
+                    <div class="text-left min-w-0">
+                      <div class="font-black text-sm truncate">${escapeHtml(p.name)}</div>
+                      <div class="text-xs text-slate-500">${p.isHost ? '👑 主持人' : (p.isBot ? '🤖 AI 同學' : '✅ 已連線')}</div>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+
+            ${isHost ? `
+              <div class="pt-4 flex flex-wrap justify-center gap-3">
+                <button type="button" data-action="add-bot-lobby" class="btn-bounce px-4 py-2.5 rounded-2xl bg-amber-100 hover:bg-amber-200 text-amber-900 font-black text-sm">
+                  ➕ 加入 AI 同學湊人數
+                </button>
+                <button type="button" data-action="start-online-game" class="btn-bounce px-6 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-black text-base shadow-lg">
+                  🚀 發牌開始遊戲！
+                </button>
+                <button type="button" data-action="leave-room" class="btn-bounce px-4 py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm">
+                  返回大廳
+                </button>
+              </div>
+            ` : `
+              <div class="pt-4 space-y-3">
+                <div class="text-sm font-bold text-indigo-700">等待主持人按下「發牌開始遊戲」...</div>
+                <button type="button" data-action="leave-room" class="btn-bounce px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-bold text-sm">離開房間</button>
+              </div>
+            `}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderPlay() {
+      const game = state.game;
+      if (!game) return renderHome();
+
+      const activeId = (state.viewingAsSimStudent && state.simStudentId) ? state.simStudentId : state.myPlayerId;
+      const me = game.players.find((p) => p.id === activeId) || game.players[0];
+      const speaker = game.phase === 'speak' ? getCurrentSpeaker(game) : null;
+      const isMyTurnToSpeak = game.phase === 'speak' && speaker && speaker.id === activeId;
+      const myWord = (state.viewingAsSimStudent && me) ? me.word : (game.mySecretWord || (me ? me.word : ''));
+      const hasVoted = Boolean(game.roundVotes && game.roundVotes[activeId]);
+      const alivePlayers = getAlivePlayers(game);
+
+      // Quick helper clue chips for elementary kids (ADHD scaffolding!)
+      let quickChipsHtml = '';
+      if (isMyTurnToSpeak && game.pair) {
+        const isUnd = me && me.role === 'undercover';
+        const sampleClues = isUnd ? (game.pair.undClues || []) : (game.pair.civClues || []);
+        const chipList = sampleClues.slice(0, 3);
+        if (chipList.length > 0) {
+          quickChipsHtml = `
+            <div class="space-y-1.5">
+              <div class="text-xs font-bold text-indigo-700">💡 想不到怎麼說嗎？點一下套用靈感句子：</div>
+              <div class="flex flex-wrap gap-1.5">
+                ${chipList.map((c) => `
+                  <button type="button" data-action="use-chip" data-text="${escapeHtml(c)}"
+                    class="btn-bounce text-left px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-xs font-bold text-amber-950">
+                    ✨ ${escapeHtml(c)}
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+          `;
+        }
+      }
+
+      const simStudentObj = state.simStudentId ? game.players.find((p) => p.id === state.simStudentId) : null;
+      const switcherBanner = simStudentObj ? `
+        <div class="mb-4 p-3.5 rounded-2xl bg-slate-900 text-white flex items-center justify-between flex-wrap gap-2 shadow-lg">
+          <div class="text-xs sm:text-sm font-bold">
+            🧪 <b>雙視角測試中：</b>目前正在看 ${state.viewingAsSimStudent ? `📱 學生「${escapeHtml(simStudentObj.name)}」的平板（已隱藏題庫）` : '👑 主持人（老師）的畫面'}
+          </div>
+          <button type="button" data-action="toggle-sim-view" class="btn-bounce px-4 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs">
+            🔄 切換看${state.viewingAsSimStudent ? '👑 老師畫面' : `📱 學生「${escapeHtml(simStudentObj.name)}」畫面`}
+          </button>
+        </div>
+      ` : '';
+
+      return `
+        ${switcherBanner}
+        <div class="grid lg:grid-cols-12 gap-5">
+          <!-- Left Column: Secret Word Card + Players -->
+          <div class="lg:col-span-4 space-y-5">
+            <!-- Secret Word Card -->
+            <section class="soft-card p-5 bg-gradient-to-br from-amber-50 to-orange-50 border-amber-200 space-y-3">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-black px-2.5 py-1 rounded-full bg-amber-400 text-slate-950">🤫 我的秘密詞卡</span>
+                <span class="text-xs font-bold text-slate-500">第 ${game.round} 輪</span>
+              </div>
+
+              <div class="p-5 rounded-2xl bg-white border-2 border-dashed border-amber-300 text-center space-y-2">
+                <div class="text-3xl font-black text-indigo-700 transition-all duration-200 ${game.myWordRevealed ? '' : 'secret-card-blur'}">
+                  ${escapeHtml(myWord || '???')}
+                </div>
+                <div class="text-xs text-slate-500 font-medium">
+                  ${game.myWordRevealed ? '小心不要被旁邊同學偷看到喔！' : '點擊下方按鈕偷看你的秘密詞'}
+                </div>
+              </div>
+
+              <button type="button" data-action="toggle-secret" class="btn-bounce w-full py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-sm">
+                ${game.myWordRevealed ? '🙈 遮住秘密詞' : '👀 點我看我的秘密詞'}
+              </button>
+            </section>
+
+            <!-- Players Status -->
+            <section class="soft-card p-5 space-y-3">
+              <div class="flex items-center justify-between">
+                <h3 class="font-black text-base text-slate-900">👥 玩家名單</h3>
+                <span class="text-xs font-bold text-slate-500">存活 ${alivePlayers.length} / ${game.players.length}</span>
+              </div>
+
+              <div class="space-y-2">
+                ${game.players.map((p) => {
+                  const isSpeaking = speaker && speaker.id === p.id;
+                  const voted = game.phase === 'vote' && game.roundVotes && game.roundVotes[p.id];
+                  return `
+                    <div class="p-3 rounded-2xl border-2 flex items-center justify-between gap-2 transition-all ${
+                      !p.alive ? 'bg-slate-100 border-slate-200 opacity-55' :
+                      isSpeaking ? 'bg-indigo-50 border-indigo-500 shadow-sm' : 'bg-white border-slate-200'
+                    }">
+                      <div class="flex items-center gap-2.5 min-w-0">
+                        <span class="text-2xl">${p.avatar.emoji}</span>
+                        <div class="min-w-0">
+                          <div class="font-black text-sm truncate">
+                            ${escapeHtml(p.name)} ${p.id === state.myPlayerId ? '<span class="text-xs text-indigo-600">(你)</span>' : ''}
+                          </div>
+                          <div class="text-xs font-bold ${!p.alive ? 'text-rose-600' : isSpeaking ? 'text-indigo-600' : 'text-slate-400'}">
+                            ${!p.alive ? '❌ 已出局' : isSpeaking ? '🎙️ 正在發言...' : (voted ? '🗳️ 已投票' : '等待中')}
+                          </div>
+                        </div>
+                      </div>
+                      ${game.phase === 'ended' ? `
+                        <span class="px-2.5 py-1 rounded-xl text-xs font-black shrink-0 ${p.role === 'undercover' ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'}">
+                          ${p.role === 'undercover' ? '🕵️ 臥底' : '🙂 平民'}・${escapeHtml(p.word)}
+                        </span>
+                      ` : ''}
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </section>
+          </div>
+
+          <!-- Right Column: Live Stage + Dialogue Log -->
+          <div class="lg:col-span-8 space-y-5">
+            <!-- Phase Action Banner -->
+            <section class="soft-card p-5 space-y-4">
+              ${game.phase === 'speak' ? `
+                <div class="flex items-center justify-between flex-wrap gap-2">
+                  <div class="flex items-center gap-2">
+                    <span class="px-3 py-1 rounded-full bg-indigo-600 text-white font-black text-xs">步驟：輪流說線索</span>
+                    <h3 class="font-black text-lg text-slate-900">
+                      ${isMyTurnToSpeak ? '🎉 輪到你發言囉！' : `輪到 ${escapeHtml(speaker ? speaker.name : '')} 發言...`}
+                    </h3>
+                  </div>
+                  ${state.aiThinking ? '<span class="text-xs font-bold text-indigo-600 animate-pulse">🤖 AI 同學思考中...</span>' : ''}
+                </div>
+
+                ${isMyTurnToSpeak ? `
+                  <div class="space-y-3">
+                    <div class="flex gap-2">
+                      <input id="input-clue" type="text" value="${escapeHtml(state.clueInput)}"
+                        class="focus-ring flex-1 px-4 py-3 rounded-2xl border-2 border-indigo-300 font-bold text-base"
+                        placeholder="用一句話形容你的詞（不要直接說出詞本身喔！）" />
+                      <button type="button" data-action="send-clue" class="btn-bounce px-5 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-black text-base shadow shrink-0">
+                        送出 📤
+                      </button>
+                    </div>
+                    ${quickChipsHtml}
+                  </div>
+                ` : `
+                  <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-sm font-bold text-slate-600">
+                    👂 仔細看大家說的線索！誰說的話跟別人最不一樣呢？
+                  </div>
+                `}
+              ` : ''}
+
+              ${game.phase === 'vote' ? `
+                <div class="space-y-4">
+                  <div class="flex items-center gap-2">
+                    <span class="px-3 py-1 rounded-full bg-rose-600 text-white font-black text-xs">步驟：投票抓臥底</span>
+                    <h3 class="font-black text-lg text-slate-900">你覺得誰最可疑？點一下投票！</h3>
+                  </div>
+
+                  ${!me.alive ? `
+                    <div class="p-4 rounded-2xl bg-slate-100 font-bold text-slate-600 text-sm">你已經出局了，請等待其他同學投票完成～</div>
+                  ` : hasVoted ? `
+                    <div class="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 font-bold text-emerald-800 text-sm">✅ 你已經投完票囉！等待其他人完成投票...</div>
+                  ` : `
+                    <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                      ${alivePlayers.filter((p) => p.id !== state.myPlayerId).map((p) => `
+                        <button type="button" data-action="cast-vote" data-target="${escapeHtml(p.id)}"
+                          class="btn-bounce p-4 rounded-2xl border-2 border-rose-200 bg-rose-50 hover:bg-rose-100 flex flex-col items-center gap-1.5">
+                          <span class="text-3xl">${p.avatar.emoji}</span>
+                          <span class="font-black text-sm text-slate-900">${escapeHtml(p.name)}</span>
+                          <span class="text-xs font-bold text-rose-600">投給他 👉</span>
+                        </button>
+                      `).join('')}
+                    </div>
+                  `}
+                </div>
+              ` : ''}
+
+              ${game.phase === 'ended' ? `
+                <div class="p-5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 text-white space-y-3">
+                  <div class="flex items-center justify-between flex-wrap gap-3">
+                    <div>
+                      <div class="text-xs font-black uppercase tracking-wider text-emerald-100">遊戲結束・軌跡已完整保存！</div>
+                      <h3 class="text-2xl font-black">
+                        ${game.winner === 'civilian' ? '🎉 平民隊獲勝！成功抓出臥底！' : '🕵️ 臥底獲勝！成功隱藏到最後！'}
+                      </h3>
+                      <p class="text-sm text-emerald-50 mt-1">
+                        平民詞：<b>${escapeHtml(game.pair.civilian)}</b>　｜　臥底詞：<b>${escapeHtml(game.pair.undercover)}</b>
+                      </p>
+                    </div>
+                    <button type="button" data-action="go-lab-current" class="btn-bounce px-6 py-3.5 rounded-2xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-base shadow-xl">
+                      🔬 啟動 AI 小偵探分析！
+                    </button>
+                  </div>
+                </div>
+              ` : ''}
+            </section>
+
+            <!-- Recorded Dialogue Trajectory -->
+            <section class="soft-card p-5 space-y-3">
+              <div class="flex items-center justify-between">
+                <h3 class="font-black text-base text-slate-900">💬 對話軌跡紀錄（即時自動保存）</h3>
+                <span class="text-xs font-bold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">共 ${game.logs.length} 則發言</span>
+              </div>
+
+              <div class="nice-scroll max-h-80 overflow-y-auto space-y-2.5 pr-1">
+                ${game.logs.length === 0 ? `
+                  <div class="p-8 text-center text-slate-400 font-bold text-sm">還沒有發言紀錄，等待第一位偵探提供線索...</div>
+                ` : game.logs.map((entry) => {
+                  const p = game.players.find((pl) => pl.id === entry.playerId);
+                  return `
+                    <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 flex items-start gap-3">
+                      <div class="w-10 h-10 rounded-2xl flex items-center justify-center text-2xl shrink-0" style="background:${p ? p.avatar.bg : '#F1F5F9'}">
+                        ${p ? p.avatar.emoji : '🙂'}
+                      </div>
+                      <div class="flex-1 min-w-0">
+                        <div class="flex items-center gap-2">
+                          <span class="font-black text-sm text-slate-900">${escapeHtml(entry.playerName)}</span>
+                          <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700">第 ${entry.round} 輪</span>
+                          <span class="text-xs text-slate-400">${escapeHtml(entry.time)}</span>
+                        </div>
+                        <p class="text-sm sm:text-base text-slate-800 font-medium mt-1">${escapeHtml(entry.text)}</p>
+                      </div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </section>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderBank() {
+      return `
+        <div class="space-y-6">
+          <div class="flex items-center justify-between flex-wrap gap-3">
+            <div>
+              <h2 class="text-2xl font-black text-slate-900">📚 題庫管理與網路匯入</h2>
+              <p class="text-sm text-slate-600">支援從公開網址（Google 試算表 CSV / JSON）、貼上文字或上傳檔案匯入國小題庫</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <button type="button" data-action="lock-teacher" class="btn-bounce px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs shadow">
+                🔒 鎖定並隱藏題庫
+              </button>
+              <button type="button" data-action="reset-bank" class="btn-bounce px-4 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold text-xs">
+                🔄 還原預設題庫
+              </button>
+            </div>
+          </div>
+
+          <div class="grid lg:grid-cols-12 gap-6">
+            <!-- Import Tools -->
+            <div class="lg:col-span-5 space-y-5">
+              <!-- URL Import -->
+              <section class="soft-card p-5 space-y-3">
+                <h3 class="font-black text-base text-indigo-900">🌐 從網路網址匯入（Google 試算表 CSV / JSON）</h3>
+                <p class="text-xs text-slate-600 leading-relaxed">
+                  在 Google 試算表輸入 <code>平民詞,臥底詞,分類</code> → 檔案 → 共用 →「發佈到網路」選 CSV，把網址貼在下面即可匯入！
+                </p>
+                <div class="flex gap-2">
+                  <input id="input-import-url" type="url" placeholder="https://docs.google.com/spreadsheets/.../pub?output=csv"
+                    class="focus-ring flex-1 px-3 py-2.5 rounded-xl border-2 border-slate-200 text-sm font-medium" />
+                  <button type="button" data-action="import-url" class="btn-bounce px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-black text-sm shrink-0">
+                    匯入
+                  </button>
+                </div>
+              </section>
+
+              <!-- Paste / File Import -->
+              <section class="soft-card p-5 space-y-3">
+                <h3 class="font-black text-base text-teal-900">📋 批次貼上或上傳 CSV / JSON</h3>
+                <textarea id="input-import-paste" rows="4"
+                  class="focus-ring w-full p-3 rounded-xl border-2 border-slate-200 text-sm font-medium"
+                  placeholder="每行一組，用逗號隔開：&#10;蘋果,水梨,水果&#10;漢堡,三明治,美食"></textarea>
+                <div class="flex flex-wrap gap-2">
+                  <button type="button" data-action="import-paste" class="btn-bounce flex-1 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-black text-sm">
+                    ➕ 匯入貼上的題目
+                  </button>
+                  <label class="btn-bounce cursor-pointer px-4 py-2.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-950 font-black text-sm">
+                    📂 上傳檔案
+                    <input id="input-import-file" type="file" accept=".csv,.json,.txt" class="hidden" />
+                  </label>
+                </div>
+              </section>
+
+              <!-- Quick Single Add -->
+              <section class="soft-card p-5 space-y-3">
+                <h3 class="font-black text-base text-slate-900">✏️ 手動新增一組題目</h3>
+                <div class="grid grid-cols-2 gap-2">
+                  <input id="add-civ" type="text" placeholder="平民詞（例：橘子）" class="focus-ring px-3 py-2 rounded-xl border-2 border-slate-200 text-sm font-bold" />
+                  <input id="add-und" type="text" placeholder="臥底詞（例：柳丁）" class="focus-ring px-3 py-2 rounded-xl border-2 border-slate-200 text-sm font-bold" />
+                </div>
+                <div class="flex gap-2">
+                  <input id="add-cat" type="text" placeholder="分類（例：水果）" class="focus-ring flex-1 px-3 py-2 rounded-xl border-2 border-slate-200 text-sm font-bold" />
+                  <button type="button" data-action="add-pair" class="btn-bounce px-4 py-2 rounded-xl bg-indigo-600 text-white font-black text-sm">新增</button>
+                </div>
+              </section>
+            </div>
+
+            <!-- Current Bank List -->
+            <section class="lg:col-span-7 soft-card p-5 space-y-3">
+              <div class="flex items-center justify-between">
+                <h3 class="font-black text-base text-slate-900">目前題庫清單（共 ${state.wordBank.length} 組）</h3>
+                <span class="text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full">已自動儲存在本機</span>
+              </div>
+
+              <div class="nice-scroll max-h-[540px] overflow-y-auto space-y-2 pr-1">
+                ${state.wordBank.map((w) => `
+                  <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-2.5 flex-wrap">
+                      <span class="px-2.5 py-1 rounded-lg bg-indigo-100 text-indigo-800 font-black text-xs">${escapeHtml(w.category)}</span>
+                      <span class="font-black text-slate-900">${escapeHtml(w.civilian)}</span>
+                      <span class="text-xs font-black text-amber-600">VS</span>
+                      <span class="font-black text-rose-700">${escapeHtml(w.undercover)}</span>
+                    </div>
+                    <button type="button" data-action="delete-pair" data-id="${escapeHtml(w.id)}"
+                      class="btn-bounce px-2.5 py-1 rounded-lg bg-white hover:bg-rose-50 text-slate-400 hover:text-rose-600 border border-slate-200 text-xs font-bold">
+                      刪除
+                    </button>
+                  </div>
+                `).join('')}
+              </div>
+            </section>
+          </div>
+        </div>
+      `;
+    }
+
+    /* ============================================================
+       11. AI DETECTIVE LAB (UNSUPERVISED LEARNING VISUALIZATION)
+       ============================================================ */
+    function renderLab() {
+      const rec = state.labRecord || createDemoGameRecord();
+      const analysis = analyzeGameUnsupervised(rec, state.labIncludeVotes);
+      if (!analysis) return `<div class="soft-card p-8 text-center font-bold">目前沒有對戰紀錄，先玩一局或載入範例吧！</div>`;
+
+      const stepTabs = [
+        { id: 1, icon: '🧩', title: '第 1 步：找規律', sub: '大家常說什麼？' },
+        { id: 2, icon: '🫧', title: '第 2 步：自動分群', sub: '把像的人放一起' },
+        { id: 3, icon: '🚨', title: '第 3 步：找異常', sub: '誰離大家最遠？' },
+        { id: 4, icon: '🗺️', title: '第 4 步：軌跡與真相', sub: '投票對照＋AI解密' }
+      ];
+
+      // Build history selector
+      const historyOptions = [
+        `<option value="demo" ${rec.id === 'demo-boba' ? 'selected' : ''}>✨ 範例對戰：珍珠奶茶 vs 紅茶拿鐵（5人2輪）</option>`,
+        ...state.history.map((h) => `<option value="${escapeHtml(h.id)}" ${rec.id === h.id ? 'selected' : ''}>🎮 ${escapeHtml(h.pair ? `${h.pair.civilian} vs ${h.pair.undercover}` : '對戰紀錄')}（${escapeHtml(h.createdAt)}）</option>`)
+      ].join('');
+
+      let stepBody = '';
+
+      /* --- STEP 1: 找規律 (Pattern Finding) --- */
+      if (state.labStep === 1) {
+        const selectedKw = state.labSelectedKeyword;
+        const matchedIds = selectedKw
+          ? new Set((analysis.sharedPatterns.find((p) => p.word === selectedKw) || {}).playerIds || [])
+          : new Set();
+
+        stepBody = `
+          <div class="space-y-5">
+            <div class="p-4 sm:p-5 rounded-2xl bg-amber-50 border-2 border-amber-200 flex items-start justify-between gap-3">
+              <div class="space-y-1">
+                <div class="font-black text-amber-950 text-base sm:text-lg">🧩 什麼是「找規律」？</div>
+                <p class="text-sm text-amber-900 leading-relaxed">
+                  AI 偵探<b>還不知道誰是臥底</b>！它先讀過所有對話，把「2個人以上都說過」的共同線索圈起來，變成發光泡泡！<b>點點看下面的關鍵詞泡泡</b>，看看誰都說了類似的線索：
+                </p>
+              </div>
+              <button type="button" data-action="speak-step" data-text="第一步，找規律！AI 偵探還不知道答案，它先把大家重複說過的共同線索圈起來。點點看發光的關鍵詞泡泡，看看哪些同學說的話有共同規律！"
+                class="btn-bounce shrink-0 px-3 py-2 rounded-xl bg-amber-400 text-slate-950 font-black text-xs">
+                🔊 唸給我聽
+              </button>
+            </div>
+
+            <!-- Interactive Keyword Bubbles -->
+            <div class="soft-card p-5 space-y-4">
+              <div class="text-sm font-black text-slate-700">✨ 點擊發光關鍵詞泡泡（越大顆＝越多人說過！）</div>
+              <div class="flex flex-wrap gap-2.5">
+                ${analysis.sharedPatterns.length === 0 ? `
+                  <div class="text-sm text-slate-500 font-bold">這場對話較短，共同詞彙較少，試著玩兩輪或載入範例對戰！</div>
+                ` : analysis.sharedPatterns.map((pat) => {
+                  const isSel = selectedKw === pat.word;
+                  const sizeCls = pat.playerIds.length >= 4 ? 'text-lg px-5 py-2.5' : pat.playerIds.length === 3 ? 'text-base px-4 py-2' : 'text-sm px-3.5 py-1.5';
+                  return `
+                    <button type="button" data-action="select-kw" data-kw="${escapeHtml(pat.word)}"
+                      class="btn-bounce rounded-full font-black border-2 transition-all ${sizeCls} ${
+                        isSel
+                          ? 'bg-indigo-600 text-white border-indigo-700 scale-105 shadow-md'
+                          : 'bg-indigo-50 hover:bg-indigo-100 text-indigo-900 border-indigo-200'
+                      }">
+                      #${escapeHtml(pat.word)} <span class="text-xs opacity-75">(${pat.playerIds.length}人)</span>
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+
+              <!-- Players Highlight Grid -->
+              <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3 pt-2">
+                ${analysis.players.map((p) => {
+                  const isHit = selectedKw && matchedIds.has(p.id);
+                  const pLogs = rec.logs.filter((l) => l.playerId === p.id);
+                  return `
+                    <div class="p-4 rounded-2xl border-2 transition-all ${
+                      isHit ? 'bg-indigo-50 border-indigo-500 shadow-md scale-[1.01]' : 'bg-white border-slate-200'
+                    }">
+                      <div class="flex items-center justify-between mb-2">
+                        <div class="flex items-center gap-2">
+                          <span class="text-2xl">${p.avatar.emoji}</span>
+                          <span class="font-black text-sm">${escapeHtml(p.name)}</span>
+                        </div>
+                        ${isHit ? '<span class="px-2 py-0.5 rounded-full bg-indigo-600 text-white text-xs font-black">✨ 符合規律</span>' : ''}
+                      </div>
+                      <div class="space-y-1.5">
+                        ${pLogs.map((l) => {
+                          let txt = escapeHtml(l.text);
+                          if (selectedKw) {
+                            const safeKw = escapeHtml(selectedKw);
+                            txt = txt.split(safeKw).join(`<mark class="bg-amber-300 text-slate-950 px-1 rounded font-black">${safeKw}</mark>`);
+                          }
+                          return `<p class="text-xs text-slate-700 bg-slate-50 p-2 rounded-xl leading-relaxed">「${txt}」</p>`;
+                        }).join('')}
+                      </div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      /* --- STEP 2: 自動分群 (Auto-Clustering / K-Means Visual Map) --- */
+      if (state.labStep === 2) {
+        const isClustered = state.labClusterAnim === 1;
+        const c0List = analysis.players.filter((p) => analysis.clusterOf[p.id] === 0);
+        const c1List = analysis.players.filter((p) => analysis.clusterOf[p.id] === 1);
+
+        stepBody = `
+          <div class="space-y-5">
+            <div class="p-4 sm:p-5 rounded-2xl bg-sky-50 border-2 border-sky-200 flex items-start justify-between gap-3">
+              <div class="space-y-1">
+                <div class="font-black text-sky-950 text-base sm:text-lg">🫧 什麼是「自動分群」？</div>
+                <p class="text-sm text-sky-900 leading-relaxed">
+                  沒有老師告訴 AI 誰跟誰一隊！AI 只看「<b>兩個人說的話像不像</b>」，把說話像的人拉近、不像的人推遠，自動分成兩個泡泡群組！
+                </p>
+              </div>
+              <button type="button" data-action="speak-step" data-text="第二步，自動分群！沒有人告訴電腦誰跟誰一隊，AI 只看大家說話像不像，就把相似的人自動吸進同一個大泡泡裡，分成兩群！"
+                class="btn-bounce shrink-0 px-3 py-2 rounded-xl bg-sky-500 text-white font-black text-xs">
+                🔊 唸給我聽
+              </button>
+            </div>
+
+            <div class="soft-card p-5 space-y-4">
+              <div class="flex items-center justify-between flex-wrap gap-2">
+                <div class="flex items-center gap-2">
+                  <button type="button" data-action="animate-cluster" class="btn-bounce px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-black text-sm shadow">
+                    ▶️ 重播「AI 自動分群」動畫
+                  </button>
+                  <label class="flex items-center gap-1.5 text-xs font-bold text-slate-700 cursor-pointer bg-slate-100 px-3 py-2 rounded-xl">
+                    <input type="checkbox" data-action="toggle-include-votes" ${state.labIncludeVotes ? 'checked' : ''} class="rounded" />
+                    同時參考「投票行為」一起分群
+                  </label>
+                </div>
+                <div class="flex items-center gap-3 text-xs font-black">
+                  <span class="flex items-center gap-1 text-indigo-700"><span class="w-3 h-3 rounded-full bg-indigo-500 inline-block"></span> A 群（多數派）</span>
+                  <span class="flex items-center gap-1 text-orange-600"><span class="w-3 h-3 rounded-full bg-orange-500 inline-block"></span> B 群（少數派）</span>
+                </div>
+              </div>
+
+              <!-- 2D Interactive Bubble Map -->
+              <div class="relative w-full h-80 sm:h-96 rounded-3xl bg-gradient-to-br from-slate-50 via-indigo-50/40 to-amber-50/50 border-2 border-slate-200 overflow-hidden">
+                <!-- Cluster Halos (appear when clustered) -->
+                <div class="absolute transition-all duration-700 rounded-full border-4 border-dashed border-indigo-300 bg-indigo-200/30 flex items-start justify-center pt-3"
+                  style="left:8%; top:12%; width:48%; height:76%; opacity:${isClustered ? 1 : 0}; transform:scale(${isClustered ? 1 : 0.7});">
+                  <span class="px-3 py-1 rounded-full bg-indigo-600 text-white font-black text-xs shadow">🔵 A 群：多數派泡泡（${c0List.length}人）</span>
+                </div>
+
+                <div class="absolute transition-all duration-700 rounded-full border-4 border-dashed border-orange-300 bg-orange-200/35 flex items-start justify-center pt-3"
+                  style="left:60%; top:18%; width:34%; height:64%; opacity:${isClustered ? 1 : 0}; transform:scale(${isClustered ? 1 : 0.7});">
+                  <span class="px-3 py-1 rounded-full bg-orange-500 text-white font-black text-xs shadow">🟠 B 群：少數派泡泡（${c1List.length}人）</span>
+                </div>
+
+                <!-- Player Nodes -->
+                ${analysis.players.map((p) => {
+                  const pos = analysis.coords[p.id];
+                  const x = isClustered ? pos.cx : pos.mx;
+                  const y = isClustered ? pos.cy : pos.my;
+                  const isMinority = analysis.clusterOf[p.id] === 1;
+                  return `
+                    <div class="absolute -translate-x-1/2 -translate-y-1/2 transition-all duration-700 ease-out flex flex-col items-center"
+                      style="left:${x}%; top:${y}%;">
+                      <div class="w-14 h-14 sm:w-16 sm:h-16 rounded-full border-4 shadow-lg flex items-center justify-center text-3xl bg-white ${
+                        isClustered
+                          ? (isMinority ? 'border-orange-500 anomaly-pulse' : 'border-indigo-500')
+                          : 'border-slate-300'
+                      }">
+                        ${p.avatar.emoji}
+                      </div>
+                      <div class="mt-1 px-2.5 py-0.5 rounded-full bg-white/95 border border-slate-200 shadow-sm text-xs font-black text-slate-900 whitespace-nowrap">
+                        ${escapeHtml(p.name)}
+                        ${state.labRevealTruth ? (p.role === 'undercover' ? ' 🕵️' : ' 🙂') : ''}
+                      </div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+
+              <div class="grid sm:grid-cols-2 gap-3 text-sm">
+                <div class="p-3.5 rounded-2xl bg-indigo-50 border border-indigo-200">
+                  <div class="font-black text-indigo-900">🔵 A 群（多數派）：${c0List.map((p) => p.name).join('、')}</div>
+                  <div class="text-xs text-indigo-800 mt-1">他們用的線索詞彙彼此很像，所以被 AI 自動分成同一組！</div>
+                </div>
+                <div class="p-3.5 rounded-2xl bg-orange-50 border border-orange-200">
+                  <div class="font-black text-orange-900">🟠 B 群（少數派）：${c1List.map((p) => p.name).join('、')}</div>
+                  <div class="text-xs text-orange-800 mt-1">他們說的特徵跟 A 群不太一樣，所以被自動分到另一個泡泡！</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      /* --- STEP 3: 找異常 (Anomaly Detection) --- */
+      if (state.labStep === 3) {
+        const suspect = analysis.topSuspect;
+        stepBody = `
+          <div class="space-y-5">
+            <div class="p-4 sm:p-5 rounded-2xl bg-rose-50 border-2 border-rose-200 flex items-start justify-between gap-3">
+              <div class="space-y-1">
+                <div class="font-black text-rose-950 text-base sm:text-lg">🚨 什麼是「找異常」？</div>
+                <p class="text-sm text-rose-900 leading-relaxed">
+                  當大家都講著類似的線索，如果有人講了完全不同的字，他離大家平均的「距離」就會特別遠！AI 把這個<b>「離大家最遠的點」</b>叫做異常（Outlier）。
+                </p>
+              </div>
+              <button type="button" data-action="speak-step" data-text="第三步，找異常！電腦算一算每個人跟大家的平均距離。離大家最遠、說出最多獨特字詞的人，就是 AI 抓出來的異常偵探目標！"
+                class="btn-bounce shrink-0 px-3 py-2 rounded-xl bg-rose-600 text-white font-black text-xs">
+                🔊 唸給我聽
+              </button>
+            </div>
+
+            <div class="soft-card p-5 space-y-4">
+              <div class="flex items-center justify-between flex-wrap gap-2">
+                <h3 class="font-black text-base text-slate-900">📏 離群距離跑道（分數越高＝跟大家越不一樣！）</h3>
+                <span class="px-3 py-1 rounded-full bg-rose-100 text-rose-800 font-black text-xs">
+                  🎯 AI 頭號異常對象：${escapeHtml(suspect.avatar.emoji)} ${escapeHtml(suspect.name)}
+                </span>
+              </div>
+
+              <div class="space-y-3">
+                ${analysis.sortedByAnomaly.map((p, idx) => {
+                  const score = analysis.anomalyScores[p.id];
+                  const isTop = idx === 0;
+                  const uniques = analysis.uniqueWordsByPlayer[p.id] || [];
+                  return `
+                    <div class="p-4 rounded-2xl border-2 ${isTop ? 'bg-rose-50/70 border-rose-400 shadow-sm' : 'bg-white border-slate-200'} space-y-2">
+                      <div class="flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2">
+                          <span class="text-2xl">${p.avatar.emoji}</span>
+                          <span class="font-black text-sm text-slate-900">${escapeHtml(p.name)}</span>
+                          ${isTop ? '<span class="px-2 py-0.5 rounded-full bg-rose-600 text-white text-xs font-black">🚨 最異常</span>' : ''}
+                          ${state.labRevealTruth ? `<span class="px-2 py-0.5 rounded-full text-xs font-black ${p.role === 'undercover' ? 'bg-rose-200 text-rose-900' : 'bg-emerald-100 text-emerald-800'}">${p.role === 'undercover' ? '真實：臥底' : '真實：平民'}</span>` : ''}
+                        </div>
+                        <span class="font-black text-base ${isTop ? 'text-rose-600' : 'text-slate-600'}">異常度 ${score}%</span>
+                      </div>
+
+                      <!-- Visual Distance Track -->
+                      <div class="w-full h-5 rounded-full bg-slate-100 overflow-hidden p-0.5">
+                        <div class="h-full rounded-full transition-all duration-700 ${isTop ? 'bg-gradient-to-r from-amber-400 to-rose-600' : 'bg-gradient-to-r from-indigo-400 to-indigo-500'}"
+                          style="width:${score}%"></div>
+                      </div>
+
+                      <div class="flex items-center flex-wrap gap-1.5 text-xs">
+                        <span class="font-bold text-slate-500">只有他提到的獨特字詞：</span>
+                        ${uniques.length > 0
+                          ? uniques.map((u) => `<span class="px-2 py-0.5 rounded-lg ${isTop ? 'bg-rose-200 text-rose-900' : 'bg-slate-100 text-slate-700'} font-bold">${escapeHtml(u)}</span>`).join('')
+                          : '<span class="text-slate-400">（幾乎都跟大家說一樣的詞）</span>'}
+                      </div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      /* --- STEP 4: 軌跡與真相 (Trajectory + Unsupervised Concept Wrap-Up) --- */
+      if (state.labStep === 4) {
+        const realUndercover = rec.players.find((p) => p.role === 'undercover');
+        const aiGuessedRight = realUndercover && analysis.topSuspect.id === realUndercover.id;
+        const rounds = Array.from(new Set(rec.votes.map((v) => v.round))).sort((a, b) => a - b);
+
+        stepBody = `
+          <div class="space-y-5">
+            <!-- Truth Reveal Banner -->
+            <div class="soft-card p-6 bg-gradient-to-r from-indigo-600 to-violet-700 text-white border-0 space-y-4">
+              <div class="flex items-center justify-between flex-wrap gap-3">
+                <div>
+                  <div class="text-xs font-black text-amber-300">🎓 揭曉時刻：對照「非監督式學習」成果</div>
+                  <h3 class="text-2xl font-black mt-1">
+                    ${state.labRevealTruth
+                      ? (aiGuessedRight ? '🎉 太神啦！AI 沒看答案也抓出真正臥底！' : '🤔 有趣！這局臥底藏得超好，連 AI 都被騙過！')
+                      : 'AI 已經算完分群與異常了，要揭曉真實身分嗎？'}
+                  </h3>
+                </div>
+                <button type="button" data-action="toggle-truth" class="btn-bounce px-5 py-3 rounded-2xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-base shadow-lg">
+                  ${state.labRevealTruth ? '🙈 隱藏答案（回到無標籤模式）' : '🔓 揭曉真實身分對照！'}
+                </button>
+              </div>
+
+              ${state.labRevealTruth && realUndercover ? `
+                <div class="grid sm:grid-cols-2 gap-3 pt-2">
+                  <div class="p-4 rounded-2xl bg-white/15 border border-white/25">
+                    <div class="text-xs text-indigo-100 font-bold">🤖 AI 靠「找異常」猜的嫌疑人</div>
+                    <div class="text-xl font-black mt-1">${analysis.topSuspect.avatar.emoji} ${escapeHtml(analysis.topSuspect.name)}（異常度 ${analysis.anomalyScores[analysis.topSuspect.id]}%）</div>
+                  </div>
+                  <div class="p-4 rounded-2xl bg-white/15 border border-white/25">
+                    <div class="text-xs text-indigo-100 font-bold">🕵️ 真實臥底與詞彙</div>
+                    <div class="text-xl font-black mt-1">${realUndercover.avatar.emoji} ${escapeHtml(realUndercover.name)}（詞：${escapeHtml(realUndercover.word)}）</div>
+                  </div>
+                </div>
+              ` : ''}
+            </div>
+
+            <!-- Voting Trajectory -->
+            <div class="soft-card p-5 space-y-4">
+              <div class="flex items-center justify-between flex-wrap gap-2">
+                <h3 class="font-black text-base text-slate-900">🗳️ 投票軌跡紀錄（人類偵探怎麼推理？）</h3>
+                <button type="button" data-action="export-json" class="btn-bounce px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-black text-xs">
+                  💾 匯出完整軌跡 (JSON)
+                </button>
+              </div>
+
+              ${rounds.length === 0 ? `
+                <div class="text-sm text-slate-500 font-bold">這場遊戲還沒有投票紀錄。</div>
+              ` : `
+                <div class="grid sm:grid-cols-2 gap-4">
+                  ${rounds.map((r) => {
+                    const rVotes = rec.votes.filter((v) => v.round === r);
+                    return `
+                      <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+                        <div class="font-black text-sm text-indigo-800">第 ${r} 輪投票路線</div>
+                        ${rVotes.map((v) => {
+                          const voter = rec.players.find((p) => p.id === v.voterId);
+                          const target = rec.players.find((p) => p.id === v.targetId);
+                          return `
+                            <div class="flex items-center gap-2 text-xs font-bold bg-white px-3 py-2 rounded-xl border border-slate-200">
+                              <span>${voter ? voter.avatar.emoji + ' ' + escapeHtml(voter.name) : v.voterId}</span>
+                              <span class="text-rose-500">➜ 投給 ➜</span>
+                              <span class="text-rose-700">${target ? target.avatar.emoji + ' ' + escapeHtml(target.name) : v.targetId}</span>
+                            </div>
+                          `;
+                        }).join('')}
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+              `}
+            </div>
+
+            <!-- Kid-Friendly Unsupervised Learning Summary Card -->
+            <div class="grid sm:grid-cols-2 gap-4">
+              <div class="soft-card p-5 bg-emerald-50 border-emerald-200 space-y-2">
+                <div class="font-black text-emerald-900 text-base">🏫 什麼是「監督式學習」？</div>
+                <p class="text-sm text-emerald-900/90 leading-relaxed">
+                  就像老師發考卷先給你「標準答案（標籤）」：這張是貓、那張是狗，電腦照著答案學。
+                </p>
+              </div>
+              <div class="soft-card p-5 bg-amber-50 border-amber-200 space-y-2">
+                <div class="font-black text-amber-950 text-base">🕵️ 什麼是「非監督式學習」？（剛剛玩的！）</div>
+                <p class="text-sm text-amber-900 leading-relaxed">
+                  <b>沒有人先告訴 AI 誰是臥底！</b>AI 自己透過「🧩找規律 → 🫧自動分群 → 🚨找異常」，從一堆線索裡發現藏起來的秘密！
+                </p>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      return `
+        <div class="space-y-5">
+          <!-- Lab Header -->
+          <div class="flex items-center justify-between flex-wrap gap-3">
+            <div>
+              <h2 class="text-2xl font-black text-slate-900">🔬 AI 小偵探實驗室（非監督式學習）</h2>
+              <p class="text-sm text-slate-600">把剛才的對話與投票軌跡，變成眼睛看得見的 AI 思考過程！</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <select id="select-lab-record" class="focus-ring px-3 py-2 rounded-xl border-2 border-indigo-200 bg-white font-bold text-xs sm:text-sm">
+                ${historyOptions}
+              </select>
+            </div>
+          </div>
+
+          <!-- ADHD-Friendly 4-Step Progress Bar -->
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+            ${stepTabs.map((t) => `
+              <button type="button" data-action="lab-step" data-step="${t.id}"
+                class="btn-bounce p-3.5 rounded-2xl border-2 text-left transition-all ${
+                  state.labStep === t.id
+                    ? 'bg-indigo-600 text-white border-indigo-700 shadow-lg'
+                    : 'bg-white hover:bg-indigo-50 text-slate-800 border-slate-200'
+                }">
+                <div class="flex items-center gap-2">
+                  <span class="text-2xl">${t.icon}</span>
+                  <div>
+                    <div class="font-black text-sm leading-tight">${t.title}</div>
+                    <div class="text-xs ${state.labStep === t.id ? 'text-indigo-100' : 'text-slate-500'}">${t.sub}</div>
+                  </div>
+                </div>
+              </button>
+            `).join('')}
+          </div>
+
+          <!-- Active Step Content -->
+          ${stepBody}
+
+          <!-- Next Step Navigation -->
+          <div class="flex items-center justify-between pt-2">
+            <button type="button" data-action="lab-prev" ${state.labStep === 1 ? 'disabled' : ''}
+              class="btn-bounce px-5 py-2.5 rounded-2xl font-black text-sm ${state.labStep === 1 ? 'bg-slate-100 text-slate-400 cursor-not-allowed' : 'bg-white border-2 border-slate-200 text-slate-700 hover:bg-slate-50'}">
+              ⬅️ 上一步
+            </button>
+            ${state.labStep < 4 ? `
+              <button type="button" data-action="lab-next"
+                class="btn-bounce px-6 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-black text-base shadow-md">
+                下一步：${stepTabs[state.labStep].title} ➡️
+              </button>
+            ` : `
+              <button type="button" data-action="start-solo"
+                class="btn-bounce px-6 py-3 rounded-2xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-base shadow-md">
+                🎮 再玩一局新的！
+              </button>
+            `}
+          </div>
+        </div>
+      `;
+    }
+
+    /* ============================================================
+       12. MAIN RENDER & EVENT DELEGATION
+       ============================================================ */
+    function isBankHidden() {
+      return !state.teacherUnlocked || state.studentLocked || state.mode === 'online-guest' || state.viewingAsSimStudent;
+    }
+
+    function openTeacherUnlockModal() {
+      openModal(`
+        <div class="space-y-4">
+          <div class="flex items-center justify-between">
+            <span class="px-3 py-1 rounded-full bg-amber-100 text-amber-900 font-black text-xs">🔐 教師專區（題庫管理）</span>
+            <button type="button" id="btn-close-pin" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 font-black text-slate-600">✕</button>
+          </div>
+          <h3 class="text-xl font-black text-slate-900">輸入教師密碼以顯示題庫</h3>
+          <p class="text-xs text-slate-600 leading-relaxed">
+            平時題庫會自動隱藏，避免學生偷看答案。老師輸入預設密碼 <b>1234</b> 解鎖後即可從網路匯入或編輯題庫！
+          </p>
+          <input id="input-teacher-pin" type="password" inputmode="numeric" maxlength="6"
+            class="focus-ring w-full px-4 py-3 rounded-2xl border-2 border-indigo-200 text-center text-2xl font-black tracking-widest"
+            placeholder="••••" />
+          <div id="pin-error-msg" class="text-xs font-bold text-rose-600 hidden">密碼不正確喔（預設密碼為 1234）</div>
+          <button type="button" id="btn-submit-pin" class="btn-bounce w-full py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-black text-base">
+            🔓 解鎖題庫管理
+          </button>
+        </div>
+      `);
+      setTimeout(() => {
+        const inp = document.getElementById('input-teacher-pin');
+        const btn = document.getElementById('btn-submit-pin');
+        const closeBtn = document.getElementById('btn-close-pin');
+        const err = document.getElementById('pin-error-msg');
+        if (inp) inp.focus();
+        if (closeBtn) closeBtn.addEventListener('click', closeModal);
+        const tryUnlock = () => {
+          const val = (inp ? inp.value : '').trim();
+          if (val === '1234') {
+            state.teacherUnlocked = true;
+            state.view = 'bank';
+            closeModal();
+            sfxPop();
+            showToast('🔓 已解鎖教師題庫！使用完畢記得點「鎖定並隱藏題庫」喔', 'emerald');
+            render();
+          } else if (err) {
+            sfxAlert();
+            err.classList.remove('hidden');
+          }
+        };
+        if (btn) btn.addEventListener('click', tryUnlock);
+        if (inp) inp.addEventListener('keydown', (ev) => {
+          if (ev.key === 'Enter') { ev.preventDefault(); tryUnlock(); }
+        });
+      }, 30);
+    }
+
+    function render() {
+      const root = document.getElementById('app-root');
+      if (!root) return;
+
+      if (isBankHidden() && state.view === 'bank') {
+        state.view = state.studentLocked ? 'student-join' : 'home';
+      }
+
+      if (state.view === 'home') root.innerHTML = renderHome();
+      else if (state.view === 'student-join') root.innerHTML = renderStudentJoinScreen();
+      else if (state.view === 'lobby') root.innerHTML = renderLobby();
+      else if (state.view === 'play') root.innerHTML = renderPlay();
+      else if (state.view === 'bank') root.innerHTML = renderBank();
+      else if (state.view === 'lab') root.innerHTML = renderLab();
+
+      // Hide question bank button by default unless teacher unlocked it!
+      const bankBtn = document.getElementById('nav-bank');
+      if (bankBtn) bankBtn.classList.toggle('hidden', isBankHidden());
+      const lockBtn = document.getElementById('btn-teacher-lock');
+      if (lockBtn) {
+        const hideLock = state.studentLocked || state.mode === 'online-guest' || state.viewingAsSimStudent;
+        lockBtn.classList.toggle('hidden', hideLock);
+        lockBtn.textContent = state.teacherUnlocked ? '🔓 鎖定題庫' : '🔒 教師';
+      }
+      const homeBtn = document.getElementById('nav-home');
+      if (homeBtn) homeBtn.classList.toggle('hidden', state.studentLocked && !state.studentPreviewMode);
+
+      // Update top nav active highlight
+      ['home', 'bank', 'lab'].forEach((v) => {
+        const btn = document.getElementById('nav-' + v);
+        if (!btn) return;
+        const active = state.view === v || (v === 'home' && (state.view === 'lobby' || state.view === 'play'));
+        btn.classList.toggle('ring-2', active);
+        btn.classList.toggle('ring-indigo-500', active);
+      });
+    }
+
+    // Top nav listeners
+    document.getElementById('nav-home').addEventListener('click', () => {
+      sfxClick();
+      state.view = 'home';
+      render();
+    });
+    document.getElementById('nav-bank').addEventListener('click', () => {
+      if (isBankHidden()) return;
+      sfxClick();
+      state.view = 'bank';
+      render();
+    });
+    document.getElementById('nav-lab').addEventListener('click', () => {
+      sfxClick();
+      state.view = 'lab';
+      render();
+    });
+    document.getElementById('btn-teacher-lock').addEventListener('click', () => {
+      sfxClick();
+      if (state.teacherUnlocked) {
+        state.teacherUnlocked = false;
+        if (state.selectedPairId && !state.selectedPairId.startsWith('cat:')) state.selectedPairId = 'random';
+        if (state.view === 'bank') state.view = 'home';
+        showToast('🔒 題庫已重新隱藏！現在可以安心給學生操作', 'emerald');
+        render();
+      } else {
+        openTeacherUnlockModal();
+      }
+    });
+    document.getElementById('btn-sound').addEventListener('click', (e) => {
+      soundEnabled = !soundEnabled;
+      e.currentTarget.textContent = soundEnabled ? '🔊' : '🔇';
+      if (soundEnabled) sfxClick();
+    });
+
+    // Delegated click handler on #app-root
+    document.getElementById('app-root').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-action]');
+      if (!btn) return;
+      const action = btn.dataset.action;
+
+      if (action === 'pick-avatar') {
+        state.myAvatarIdx = Number(btn.dataset.idx) || 0;
+        sfxClick();
+        render();
+      } else if (action === 'set-count') {
+        state.soloPlayerCount = Number(btn.dataset.count) || 5;
+        sfxClick();
+        render();
+      } else if (action === 'start-solo') {
+        startSoloGame();
+      } else if (action === 'open-demo-lab') {
+        state.labRecord = createDemoGameRecord();
+        state.labStep = 1;
+        state.labRevealTruth = false;
+        state.labSelectedKeyword = null;
+        state.view = 'lab';
+        sfxPop();
+        render();
+      } else if (action === 'host-room') {
+        state.view = 'lobby';
+        hostCreateOnlineRoom();
+      } else if (action === 'join-room') {
+        const inp = document.getElementById('input-join-code');
+        state.joinCodeInput = inp ? inp.value : state.joinCodeInput;
+        state.view = 'lobby';
+        guestJoinOnlineRoom(state.joinCodeInput);
+      } else if (action === 'add-bot-lobby') {
+        addBotToOnlineLobby();
+      } else if (action === 'start-online-game') {
+        startOnlineGameAsHost();
+      } else if (action === 'toggle-sim-student') {
+        state.simStudentOpen = !state.simStudentOpen;
+        sfxClick();
+        render();
+      } else if (action === 'pick-sim-avatar') {
+        state.simStudentAvatarIdx = Number(btn.dataset.idx) || 0;
+        sfxClick();
+        render();
+      } else if (action === 'sim-student-join') {
+        if (!state.game) return;
+        if (state.game.players.length >= 6) {
+          showToast('房間已滿人囉！', 'amber');
+          return;
+        }
+        const simId = 'sim-' + Date.now();
+        const name = (state.simStudentName || '小學生').trim() || '小學生';
+        const av = AVATARS[state.simStudentAvatarIdx % AVATARS.length];
+        state.game.players.push({
+          id: simId,
+          name,
+          avatar: av,
+          isHost: false,
+          isBot: false,
+          isSimStudent: true,
+          alive: true,
+          role: null,
+          word: ''
+        });
+        state.simStudentId = simId;
+        state.simStudentOpen = false;
+        sfxPop();
+        showToast(`✅ 模擬學生「${name}」已透過專屬連結加入房間！發牌後可切換視角實測`, 'emerald');
+        render();
+      } else if (action === 'toggle-sim-view') {
+        state.viewingAsSimStudent = !state.viewingAsSimStudent;
+        if (state.game) state.game.myWordRevealed = false;
+        sfxClick();
+        render();
+      } else if (action === 'copy-student-link') {
+        copyTextSafe(getStudentInviteUrl(state.roomCode), '✅ 已複製學生專用連結（自動隱藏題庫）！');
+      } else if (action === 'show-qr') {
+        sfxClick();
+        openQrModal(state.roomCode);
+      } else if (action === 'preview-student-view') {
+        state.studentLocked = true;
+        state.studentPreviewMode = true;
+        state.joinCodeInput = state.roomCode;
+        state.view = 'student-join';
+        sfxClick();
+        render();
+      } else if (action === 'exit-student-preview') {
+        state.studentLocked = false;
+        state.studentPreviewMode = false;
+        state.view = 'lobby';
+        sfxClick();
+        render();
+      } else if (action === 'student-enter-room') {
+        if (state.studentPreviewMode) {
+          showToast('目前是老師預覽模式！請按上方「返回主持人房間」回到主持人畫面', 'amber');
+          return;
+        }
+        state.view = 'lobby';
+        guestJoinOnlineRoom(state.joinCodeInput || state.roomCode);
+      } else if (action === 'leave-room') {
+        cleanupPeer();
+        state.game = null;
+        state.view = state.studentLocked ? 'student-join' : 'home';
+        render();
+      } else if (action === 'toggle-secret') {
+        if (state.game) {
+          state.game.myWordRevealed = !state.game.myWordRevealed;
+          sfxClick();
+          render();
+        }
+      } else if (action === 'use-chip') {
+        state.clueInput = btn.dataset.text || '';
+        const inp = document.getElementById('input-clue');
+        if (inp) { inp.value = state.clueInput; inp.focus(); }
+        sfxClick();
+      } else if (action === 'send-clue') {
+        const inp = document.getElementById('input-clue');
+        const text = inp ? inp.value : state.clueInput;
+        if (state.mode === 'online-guest' && state.hostConn) {
+          if (!text.trim()) { showToast('請先輸入線索喔！', 'amber'); return; }
+          state.hostConn.send({ type: 'SPEAK', text: text.trim() });
+          state.clueInput = '';
+          if (inp) inp.value = '';
+          sfxClick();
+        } else {
+          const activeId = (state.viewingAsSimStudent && state.simStudentId) ? state.simStudentId : state.myPlayerId;
+          submitClue(activeId, text);
+        }
+      } else if (action === 'cast-vote') {
+        const targetId = btn.dataset.target;
+        if (state.mode === 'online-guest' && state.hostConn) {
+          state.hostConn.send({ type: 'VOTE', targetId });
+          sfxClick();
+          showToast('已送出投票！', 'emerald');
+        } else {
+          const activeId = (state.viewingAsSimStudent && state.simStudentId) ? state.simStudentId : state.myPlayerId;
+          submitVote(activeId, targetId);
+        }
+      } else if (action === 'go-lab-current') {
+        state.view = 'lab';
+        state.labStep = 1;
+        state.labRevealTruth = false;
+        state.labSelectedKeyword = null;
+        sfxPop();
+        render();
+      } else if (action === 'import-url') {
+        const inp = document.getElementById('input-import-url');
+        importBankFromUrl(inp ? inp.value : '');
+      } else if (action === 'import-paste') {
+        const ta = document.getElementById('input-import-paste');
+        const parsed = parseWordPairsText(ta ? ta.value : '');
+        if (parsed.length === 0) {
+          showToast('請輸入「平民詞,臥底詞」格式的文字喔！', 'amber');
+          return;
+        }
+        state.wordBank = [...parsed, ...state.wordBank];
+        saveBank(state.wordBank);
+        sfxPop();
+        showToast(`🎉 成功匯入 ${parsed.length} 組題目！`, 'emerald');
+        render();
+      } else if (action === 'add-pair') {
+        const c = (document.getElementById('add-civ') || {}).value || '';
+        const u = (document.getElementById('add-und') || {}).value || '';
+        const cat = (document.getElementById('add-cat') || {}).value || '自訂題目';
+        if (!c.trim() || !u.trim()) {
+          showToast('請填寫「平民詞」和「臥底詞」喔！', 'amber');
+          return;
+        }
+        state.wordBank.unshift({
+          id: 'custom-' + Date.now(),
+          category: cat.trim() || '自訂題目',
+          civilian: c.trim(),
+          undercover: u.trim(),
+          civClues: [],
+          undClues: []
+        });
+        saveBank(state.wordBank);
+        sfxPop();
+        showToast('已新增一組題目！', 'emerald');
+        render();
+      } else if (action === 'delete-pair') {
+        if (state.wordBank.length <= 1) {
+          showToast('至少要保留 1 組題目喔！', 'amber');
+          return;
+        }
+        state.wordBank = state.wordBank.filter((w) => w.id !== btn.dataset.id);
+        saveBank(state.wordBank);
+        sfxClick();
+        render();
+      } else if (action === 'lock-teacher') {
+        state.teacherUnlocked = false;
+        if (state.selectedPairId && !state.selectedPairId.startsWith('cat:')) state.selectedPairId = 'random';
+        state.view = 'home';
+        sfxPop();
+        showToast('🔒 題庫已鎖定並隱藏！', 'emerald');
+        render();
+      } else if (action === 'reset-bank') {
+        state.wordBank = JSON.parse(JSON.stringify(DEFAULT_WORD_BANK));
+        saveBank(state.wordBank);
+        sfxClick();
+        showToast('已還原預設國小題庫！', 'indigo');
+        render();
+      } else if (action === 'lab-step') {
+        state.labStep = Number(btn.dataset.step) || 1;
+        sfxClick();
+        render();
+      } else if (action === 'lab-prev') {
+        if (state.labStep > 1) { state.labStep--; sfxClick(); render(); }
+      } else if (action === 'lab-next') {
+        if (state.labStep < 4) { state.labStep++; sfxPop(); render(); }
+      } else if (action === 'select-kw') {
+        const kw = btn.dataset.kw;
+        state.labSelectedKeyword = state.labSelectedKeyword === kw ? null : kw;
+        sfxClick();
+        render();
+      } else if (action === 'animate-cluster') {
+        state.labClusterAnim = 0;
+        sfxClick();
+        render();
+        setTimeout(() => {
+          state.labClusterAnim = 1;
+          sfxPop();
+          render();
+        }, 550);
+      } else if (action === 'toggle-truth') {
+        state.labRevealTruth = !state.labRevealTruth;
+        if (state.labRevealTruth) {
+          sfxWin();
+          try { if (typeof confetti === 'function') confetti({ particleCount: 60, spread: 60, origin: { y: 0.65 } }); } catch (e) {}
+        } else {
+          sfxClick();
+        }
+        render();
+      } else if (action === 'speak-step') {
+        speakText(btn.dataset.text || '');
+      } else if (action === 'export-json') {
+        exportRecordJSON(state.labRecord || createDemoGameRecord());
+      }
+    });
+
+    // Delegated input & change handlers
+    document.getElementById('app-root').addEventListener('input', (e) => {
+      if (e.target.id === 'input-my-name') state.myName = e.target.value;
+      if (e.target.id === 'input-sim-name') state.simStudentName = e.target.value;
+      if (e.target.id === 'input-join-code') state.joinCodeInput = e.target.value.toUpperCase();
+      if (e.target.id === 'input-clue') state.clueInput = e.target.value;
+      if (e.target.id === 'input-base-url') {
+        state.customBaseUrl = e.target.value;
+        saveCustomBaseUrl(state.customBaseUrl);
+        const linkInput = e.target.closest('.bg-emerald-50') && e.target.closest('.bg-emerald-50').querySelector('input[readonly]');
+        if (linkInput) linkInput.value = getStudentInviteUrl(state.roomCode);
+      }
+    });
+
+    document.getElementById('app-root').addEventListener('keydown', (e) => {
+      if (e.target.id === 'input-clue' && e.key === 'Enter') {
+        e.preventDefault();
+        const btn = document.querySelector('[data-action="send-clue"]');
+        if (btn) btn.click();
+      }
+    });
+
+    document.getElementById('app-root').addEventListener('change', (e) => {
+      if (e.target.id === 'select-pair') {
+        state.selectedPairId = e.target.value;
+      } else if (e.target.id === 'select-lab-record') {
+        const val = e.target.value;
+        if (val === 'demo') {
+          state.labRecord = createDemoGameRecord();
+        } else {
+          const found = state.history.find((h) => h.id === val);
+          if (found) state.labRecord = found;
+        }
+        state.labSelectedKeyword = null;
+        state.labRevealTruth = false;
+        render();
+      } else if (e.target.dataset.action === 'toggle-include-votes') {
+        state.labIncludeVotes = e.target.checked;
+        sfxClick();
+        render();
+      } else if (e.target.id === 'input-import-file') {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          const parsed = parseWordPairsText(String(reader.result || ''));
+          if (parsed.length === 0) {
+            showToast('檔案裡找不到「平民詞,臥底詞」格式喔！', 'amber');
+            return;
+          }
+          state.wordBank = [...parsed, ...state.wordBank];
+          saveBank(state.wordBank);
+          sfxPop();
+          showToast(`🎉 成功從檔案匯入 ${parsed.length} 組題目！`, 'emerald');
+          render();
+        };
+        reader.readAsText(file, 'utf-8');
+      }
+    });
+
+    // Detect student invite link (#room=XXXX&role=student or ?room=XXXX&role=student)
+    function initFromUrlParams() {
+      try {
+        const hashStr = (window.location.hash || '').replace(/^#/, '');
+        const searchStr = (window.location.search || '').replace(/^\?/, '');
+        const params = new URLSearchParams(hashStr || searchStr);
+        const room = (params.get('room') || '').trim().toUpperCase();
+        const role = (params.get('role') || '').trim().toLowerCase();
+        if (room) {
+          state.joinCodeInput = room;
+          state.roomCode = room;
+          if (role === 'student' || !role) {
+            state.studentLocked = true;
+            state.view = 'student-join';
+          }
+        }
+      } catch (e) {}
+    }
+
+    initFromUrlParams();
+    // Initial render
+    render();
+  })();
+  </script>
+</body>
+</html>
