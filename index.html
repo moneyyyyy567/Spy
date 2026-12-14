@@ -163,6 +163,103 @@
         showToast('無法啟動語音朗讀', 'amber');
       }
     }
+    const UNIVERSAL_STARTER_TAGS = [
+      { label: '🎨 外觀顏色', prefix: '它看起來顏色或外型是' },
+      { label: '📍 出現地點', prefix: '通常可以在' },
+      { label: '✋ 感覺味道', prefix: '摸起來或吃起來感覺' },
+      { label: '⚙️ 功能用途', prefix: '我們平常會用它來' },
+      { label: '📏 大小特徵', prefix: '它的大小或特徵像' }
+    ];
+
+    function buildHintsForWord(pair, role, word) {
+      const preset = pair
+        ? (role === 'undercover' ? (pair.undClues || []) : (pair.civClues || []))
+        : [];
+      if (preset.length > 0) {
+        return preset.slice(0, 4);
+      }
+      const len = (word || '').length || 2;
+      return [
+        `這個詞共有 ${len} 個字，在生活裡大家應該都有看過或聽過`,
+        `它有很明顯的外觀或顏色，一眼就能認出來`,
+        `我們常常在特定的地方會遇到它，功能很特別`
+      ];
+    }
+
+    function stopVoiceInput(silent = false) {
+      try {
+        if (state.speechRec) {
+          state.speechRec.onresult = null;
+          state.speechRec.onerror = null;
+          state.speechRec.onend = null;
+          state.speechRec.stop();
+        }
+      } catch (e) {}
+      state.speechRec = null;
+      if (state.isRecordingVoice) {
+        state.isRecordingVoice = false;
+        if (!silent) render();
+      }
+    }
+
+    function toggleVoiceInput() {
+      if (state.isRecordingVoice) {
+        stopVoiceInput(false);
+        showToast('已停止語音輸入', 'indigo');
+        return;
+      }
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRec) {
+        showToast('這個瀏覽器不支援語音輸入，請直接打字或點下方提示詞喔！', 'amber');
+        return;
+      }
+      try {
+        const rec = new SpeechRec();
+        rec.lang = 'zh-TW';
+        rec.interimResults = true;
+        rec.continuous = false;
+
+        const basePrefix = state.clueInput ? state.clueInput.trim() : '';
+        state.speechRec = rec;
+        state.isRecordingVoice = true;
+        sfxPop();
+        showToast('🎙️ 請開始說話！說完會自動填入文字框', 'emerald');
+        render();
+
+        rec.onresult = (event) => {
+          let transcript = '';
+          for (let i = 0; i < event.results.length; i++) {
+            transcript += event.results[i][0].transcript;
+          }
+          state.clueInput = basePrefix ? (basePrefix + ' ' + transcript.trim()) : transcript.trim();
+          const inp = document.getElementById('input-clue');
+          if (inp) inp.value = state.clueInput;
+        };
+
+        rec.onerror = (ev) => {
+          stopVoiceInput(false);
+          const msg = ev && ev.error === 'not-allowed'
+            ? '麥克風權限未開啟，請允許麥克風或直接點下方提示詞！'
+            : '語音辨識沒有聽到聲音，請再試一次或直接點提示詞！';
+          showToast(msg, 'amber');
+        };
+
+        rec.onend = () => {
+          if (state.isRecordingVoice) {
+            state.isRecordingVoice = false;
+            state.speechRec = null;
+            sfxClick();
+            render();
+          }
+        };
+
+        rec.start();
+      } catch (e) {
+        stopVoiceInput(false);
+        showToast('無法啟動麥克風，請直接打字或點下方提示詞喔！', 'amber');
+      }
+    }
+
 
     /* ============================================================
        2. BUILT-IN ELEMENTARY WORD BANK & AI CLUE KNOWLEDGE
@@ -453,6 +550,8 @@
       // Active game state
       game: null, // { id, pair, players, phase, round, turnIndex, logs, votes, roundVotes, eliminatedOrder, winner, myWordRevealed }
       clueInput: '',
+      isRecordingVoice: false,
+      speechRec: null,
       aiThinking: false,
       aiTimer: null,
 
@@ -1062,6 +1161,7 @@
       if (msg.type === 'YOUR_SECRET') {
         if (!state.game) state.game = {};
         state.game.mySecretWord = msg.word;
+        state.game.mySecretHints = Array.isArray(msg.hints) ? msg.hints : buildHintsForWord(null, null, msg.word);
         state.game.myWordRevealed = false;
         sfxPop();
         render();
@@ -1069,10 +1169,12 @@
       }
       if (msg.type === 'STATE_SYNC') {
         const prevSecret = state.game ? state.game.mySecretWord : '';
+        const prevHints = state.game ? state.game.mySecretHints : [];
         const prevReveal = state.game ? state.game.myWordRevealed : false;
         state.game = {
           ...msg.publicGame,
           mySecretWord: prevSecret,
+          mySecretHints: prevHints,
           myWordRevealed: prevReveal
         };
         if (state.game.phase === 'ended' && msg.fullRecord) {
@@ -1198,6 +1300,7 @@
         eliminatedOrder: [],
         winner: null,
         mySecretWord: players[0].word,
+        mySecretHints: buildHintsForWord(pair, players[0].role, players[0].word),
         myWordRevealed: false,
         usedBotClues: new Set()
       };
@@ -1234,13 +1337,15 @@
       state.game.eliminatedOrder = [];
       state.game.winner = null;
       state.game.mySecretWord = players[0].word;
+      state.game.mySecretHints = buildHintsForWord(pair, players[0].role, players[0].word);
       state.game.myWordRevealed = false;
       state.game.usedBotClues = new Set();
 
-      // Send each guest ONLY their own secret word!
+      // Send each guest ONLY their own secret word & personal reference hints!
       players.forEach((p) => {
         if (!p.isHost && !p.isBot && state.guestConns[p.id]) {
-          state.guestConns[p.id].send({ type: 'YOUR_SECRET', word: p.word });
+          const pHints = buildHintsForWord(pair, p.role, p.word);
+          state.guestConns[p.id].send({ type: 'YOUR_SECRET', word: p.word, hints: pHints });
         }
       });
 
@@ -2051,28 +2156,40 @@
       const hasVoted = Boolean(game.roundVotes && game.roundVotes[activeId]);
       const alivePlayers = getAlivePlayers(game);
 
-      // Quick helper clue chips for elementary kids (ADHD scaffolding!)
-      let quickChipsHtml = '';
-      if (isMyTurnToSpeak && game.pair) {
-        const isUnd = me && me.role === 'undercover';
-        const sampleClues = isUnd ? (game.pair.undClues || []) : (game.pair.civClues || []);
-        const chipList = sampleClues.slice(0, 3);
-        if (chipList.length > 0) {
-          quickChipsHtml = `
-            <div class="space-y-1.5">
-              <div class="text-xs font-bold text-indigo-700">💡 想不到怎麼說嗎？點一下套用靈感句子：</div>
-              <div class="flex flex-wrap gap-1.5">
-                ${chipList.map((c) => `
-                  <button type="button" data-action="use-chip" data-text="${escapeHtml(c)}"
-                    class="btn-bounce text-left px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-xs font-bold text-amber-950">
-                    ✨ ${escapeHtml(c)}
-                  </button>
-                `).join('')}
-              </div>
+      // Build personal reference hints for EVERY player (Solo, Online Host, Online Guest, Simulated Student, Custom Words!)
+      const myHints = (state.viewingAsSimStudent && me)
+        ? buildHintsForWord(game.pair, me.role, me.word)
+        : (game.mySecretHints && game.mySecretHints.length > 0
+            ? game.mySecretHints
+            : buildHintsForWord(game.pair, me ? me.role : 'civilian', myWord));
+
+      const quickChipsHtml = isMyTurnToSpeak ? `
+        <div class="space-y-3 pt-1">
+          <div class="space-y-1.5">
+            <div class="text-xs font-black text-indigo-800">💡 專屬參考提示詞（點一下就能直接套用，或改幾個字再送出）：</div>
+            <div class="flex flex-wrap gap-1.5">
+              ${myHints.map((c) => `
+                <button type="button" data-action="use-chip" data-text="${escapeHtml(c)}"
+                  class="btn-bounce text-left px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-xs font-bold text-amber-950">
+                  ✨ ${escapeHtml(c)}
+                </button>
+              `).join('')}
             </div>
-          `;
-        }
-      }
+          </div>
+
+          <div class="space-y-1.5">
+            <div class="text-xs font-black text-teal-800">🧭 自己說說看！點方向開頭詞（可搭配 🎙️ 語音輸入）：</div>
+            <div class="flex flex-wrap gap-1.5">
+              ${UNIVERSAL_STARTER_TAGS.map((tag) => `
+                <button type="button" data-action="use-starter" data-prefix="${escapeHtml(tag.prefix)}"
+                  class="btn-bounce px-3 py-1.5 rounded-xl bg-teal-50 hover:bg-teal-100 border border-teal-200 text-xs font-bold text-teal-900">
+                  ${tag.label}
+                </button>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+      ` : '';
 
       const simStudentObj = state.simStudentId ? game.players.find((p) => p.id === state.simStudentId) : null;
       const switcherBanner = simStudentObj ? `
@@ -2108,8 +2225,17 @@
               </div>
 
               <button type="button" data-action="toggle-secret" class="btn-bounce w-full py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-sm">
-                ${game.myWordRevealed ? '🙈 遮住秘密詞' : '👀 點我看我的秘密詞'}
+                ${game.myWordRevealed ? '🙈 遮住秘密詞與提示' : '👀 點我看我的秘密詞與提示'}
               </button>
+
+              ${game.myWordRevealed ? `
+                <div class="p-3 rounded-2xl bg-white/90 border border-amber-200 space-y-1.5">
+                  <div class="text-xs font-black text-amber-900">💡 你的參考提示詞（等待時可以先想怎麼說）：</div>
+                  <ul class="space-y-1 text-xs text-slate-700 font-medium list-disc pl-4">
+                    ${myHints.slice(0, 3).map((h) => `<li>${escapeHtml(h)}</li>`).join('')}
+                  </ul>
+                </div>
+              ` : ''}
             </section>
 
             <!-- Players Status -->
@@ -2168,10 +2294,20 @@
 
                 ${isMyTurnToSpeak ? `
                   <div class="space-y-3">
-                    <div class="flex gap-2">
-                      <input id="input-clue" type="text" value="${escapeHtml(state.clueInput)}"
-                        class="focus-ring flex-1 px-4 py-3 rounded-2xl border-2 border-indigo-300 font-bold text-base"
-                        placeholder="用一句話形容你的詞（不要直接說出詞本身喔！）" />
+                    <div class="flex flex-col sm:flex-row gap-2">
+                      <div class="flex gap-2 flex-1">
+                        <button type="button" data-action="toggle-voice" title="點擊用說話輸入線索"
+                          class="btn-bounce px-4 py-3 rounded-2xl font-black text-sm shrink-0 shadow flex items-center gap-1.5 ${
+                            state.isRecordingVoice
+                              ? 'bg-rose-600 text-white anomaly-pulse'
+                              : 'bg-emerald-500 hover:bg-emerald-600 text-white'
+                          }">
+                          ${state.isRecordingVoice ? '🔴 聽你說話中...' : '🎙️ 語音輸入'}
+                        </button>
+                        <input id="input-clue" type="text" value="${escapeHtml(state.clueInput)}"
+                          class="focus-ring flex-1 min-w-0 px-4 py-3 rounded-2xl border-2 border-indigo-300 font-bold text-base"
+                          placeholder="用說的或打字形容你的詞（別直接說出答案喔！）" />
+                      </div>
                       <button type="button" data-action="send-clue" class="btn-bounce px-5 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-black text-base shadow shrink-0">
                         送出 📤
                       </button>
@@ -3009,12 +3145,22 @@
           sfxClick();
           render();
         }
+      } else if (action === 'toggle-voice') {
+        toggleVoiceInput();
       } else if (action === 'use-chip') {
+        stopVoiceInput(true);
         state.clueInput = btn.dataset.text || '';
         const inp = document.getElementById('input-clue');
         if (inp) { inp.value = state.clueInput; inp.focus(); }
         sfxClick();
+      } else if (action === 'use-starter') {
+        stopVoiceInput(true);
+        state.clueInput = btn.dataset.prefix || '';
+        const inp = document.getElementById('input-clue');
+        if (inp) { inp.value = state.clueInput; inp.focus(); }
+        sfxClick();
       } else if (action === 'send-clue') {
+        stopVoiceInput(true);
         const inp = document.getElementById('input-clue');
         const text = inp ? inp.value : state.clueInput;
         if (state.mode === 'online-guest' && state.hostConn) {
