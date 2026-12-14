@@ -2156,37 +2156,17 @@
       const hasVoted = Boolean(game.roundVotes && game.roundVotes[activeId]);
       const alivePlayers = getAlivePlayers(game);
 
-      // Build personal reference hints for EVERY player (Solo, Online Host, Online Guest, Simulated Student, Custom Words!)
-      const myHints = (state.viewingAsSimStudent && me)
-        ? buildHintsForWord(game.pair, me.role, me.word)
-        : (game.mySecretHints && game.mySecretHints.length > 0
-            ? game.mySecretHints
-            : buildHintsForWord(game.pair, me ? me.role : 'civilian', myWord));
-
+      // Show only the 5 thinking-direction starter tags (no pre-written full clue sentences)
       const quickChipsHtml = isMyTurnToSpeak ? `
-        <div class="space-y-3 pt-1">
-          <div class="space-y-1.5">
-            <div class="text-xs font-black text-indigo-800">💡 專屬參考提示詞（點一下就能直接套用，或改幾個字再送出）：</div>
-            <div class="flex flex-wrap gap-1.5">
-              ${myHints.map((c) => `
-                <button type="button" data-action="use-chip" data-text="${escapeHtml(c)}"
-                  class="btn-bounce text-left px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-xs font-bold text-amber-950">
-                  ✨ ${escapeHtml(c)}
-                </button>
-              `).join('')}
-            </div>
-          </div>
-
-          <div class="space-y-1.5">
-            <div class="text-xs font-black text-teal-800">🧭 自己說說看！點方向開頭詞（可搭配 🎙️ 語音輸入）：</div>
-            <div class="flex flex-wrap gap-1.5">
-              ${UNIVERSAL_STARTER_TAGS.map((tag) => `
-                <button type="button" data-action="use-starter" data-prefix="${escapeHtml(tag.prefix)}"
-                  class="btn-bounce px-3 py-1.5 rounded-xl bg-teal-50 hover:bg-teal-100 border border-teal-200 text-xs font-bold text-teal-900">
-                  ${tag.label}
-                </button>
-              `).join('')}
-            </div>
+        <div class="space-y-1.5 pt-1">
+          <div class="text-xs font-black text-teal-800">🧭 想不到怎麼開頭嗎？點一個思考方向（可接著用 🎙️ 語音說完）：</div>
+          <div class="flex flex-wrap gap-1.5">
+            ${UNIVERSAL_STARTER_TAGS.map((tag) => `
+              <button type="button" data-action="use-starter" data-prefix="${escapeHtml(tag.prefix)}"
+                class="btn-bounce px-3 py-1.5 rounded-xl bg-teal-50 hover:bg-teal-100 border border-teal-200 text-xs font-bold text-teal-900">
+                ${tag.label}
+              </button>
+            `).join('')}
           </div>
         </div>
       ` : '';
@@ -2225,17 +2205,8 @@
               </div>
 
               <button type="button" data-action="toggle-secret" class="btn-bounce w-full py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-sm">
-                ${game.myWordRevealed ? '🙈 遮住秘密詞與提示' : '👀 點我看我的秘密詞與提示'}
+                ${game.myWordRevealed ? '🙈 遮住秘密詞' : '👀 點我看我的秘密詞'}
               </button>
-
-              ${game.myWordRevealed ? `
-                <div class="p-3 rounded-2xl bg-white/90 border border-amber-200 space-y-1.5">
-                  <div class="text-xs font-black text-amber-900">💡 你的參考提示詞（等待時可以先想怎麼說）：</div>
-                  <ul class="space-y-1 text-xs text-slate-700 font-medium list-disc pl-4">
-                    ${myHints.slice(0, 3).map((h) => `<li>${escapeHtml(h)}</li>`).join('')}
-                  </ul>
-                </div>
-              ` : ''}
             </section>
 
             <!-- Players Status -->
