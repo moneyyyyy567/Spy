@@ -186,6 +186,18 @@
       ];
     }
 
+    function buildHostCommonClues(pair) {
+      if (pair && Array.isArray(pair.commonClues) && pair.commonClues.length > 0) {
+        return pair.commonClues;
+      }
+      const cat = (pair && pair.category) ? pair.category : '生活常見';
+      return [
+        `這是跟「${cat}」有關的東西，大家平常應該都聽過`,
+        '它在特定場合或生活裡滿常見的，很有自己的特色',
+        '很多人都接觸過或看過它，不會太陌生喔'
+      ];
+    }
+
     function stopVoiceInput(silent = false) {
       try {
         if (state.speechRec) {
@@ -281,6 +293,11 @@
         category: '美食飲料',
         civilian: '珍珠奶茶',
         undercover: '紅茶拿鐵',
+        commonClues: [
+          '這是一種甜甜的、在飲料店買得到的飲品',
+          '裡面有茶香也有奶香，冰的或熱的都可以喝',
+          '很多台灣人都很喜歡在下午的時候來一杯'
+        ],
         civClues: [
           '這是一種冰冰涼涼、甜甜的飲料，要用粗吸管喝',
           '裡面有黑黑圓圓、QQ的東西可以咬',
@@ -301,6 +318,11 @@
         category: '可愛動物',
         civilian: '貓咪',
         undercover: '老虎',
+        commonClues: [
+          '牠有四隻腳、長長的尾巴，全身毛茸茸的',
+          '臉頰旁邊有長長的鬍鬚，走路腳步非常安靜',
+          '眼睛在暗處看起來亮亮的，動作很敏捷'
+        ],
         civClues: [
           '毛茸茸的有四隻腳，喜歡睡覺跟抓毛線球',
           '很小隻可以養在家裡，開心時會發出呼嚕呼嚕聲',
@@ -320,6 +342,11 @@
         category: '校園文具',
         civilian: '鉛筆',
         undercover: '原子筆',
+        commonClues: [
+          '這是一種細細長長的文具，可以拿來寫字或畫線',
+          '平常會收在鉛筆盒或筆筒裡，上學常常用到',
+          '握在手裡就能在紙上記錄自己的想法'
+        ],
         civClues: [
           '寫作業每天都會用到，寫錯可以用橡皮擦擦掉',
           '筆尖鈍了要用削鉛筆機轉一轉才會變尖',
@@ -339,6 +366,11 @@
         category: '水果點心',
         civilian: '西瓜',
         undercover: '哈密瓜',
+        commonClues: [
+          '這是一種圓圓的、吃起來甜甜的水果',
+          '外面有一層厚厚的硬皮，吃之前要先切開',
+          '冰過之後香甜多汁，天氣熱的時候吃很舒服'
+        ],
         civClues: [
           '夏天最愛吃的大水果，外皮綠綠的有深色條紋',
           '切開裡面紅紅的，有很多黑黑的籽，水分超級多',
@@ -358,6 +390,11 @@
         category: '運動遊戲',
         civilian: '籃球',
         undercover: '足球',
+        commonClues: [
+          '這是一種圓圓的球，需要大家分隊合作比賽',
+          '在學校的操場或球場上常常看到有人在玩',
+          '比賽時要一直跑來跑去、傳球想辦法得分'
+        ],
         civClues: [
           '圓圓的橘色球，在操場要用手拍來拍去運球',
           '要把球投進高高的籃框裡才能得分',
@@ -376,6 +413,11 @@
         category: '交通工具',
         civilian: '消防車',
         undercover: '救護車',
+        commonClues: [
+          '這是一種緊急救援的車子，路上大家聽到聲音都要讓路',
+          '車頂有會閃閃發亮的警示燈，會發出喔伊喔伊的聲音',
+          '只要有人遇到危險，這台車就會立刻趕到現場幫忙'
+        ],
         civClues: [
           '路上聽到喔伊喔伊要讓路，車身整台是亮紅色的',
           '車上有長長的雲梯跟大水管，專門去幫忙滅火',
@@ -394,6 +436,11 @@
         category: '自然天空',
         civilian: '太陽',
         undercover: '月亮',
+        commonClues: [
+          '它掛在高高的天空上，我們抬頭就能看到它',
+          '從地球看過去，它常常是圓圓亮亮的',
+          '它從很久以前就在宇宙裡，跟我們的每一天都有關'
+        ],
         civClues: [
           '掛在天空圓圓亮亮的，白天出來的時候會很溫暖',
           '光線超級刺眼不能直接盯著看，夏天會讓人流汗',
@@ -412,6 +459,11 @@
         category: '極地動物',
         civilian: '企鵝',
         undercover: '北極熊',
+        commonClues: [
+          '這種動物住在非常寒冷、有很多冰塊和雪的地方',
+          '牠們完全不怕冷，而且都很會游泳抓食物',
+          '平常只能在動物園或影片裡看到牠們可愛的樣子'
+        ],
         civClues: [
           '住在冷冷的冰天雪地，身體黑黑的肚子白白的',
           '雖然有翅膀可是不會飛，但超級會游泳抓魚',
@@ -1282,8 +1334,8 @@
         });
       }
 
-      // Randomly pick 1 undercover (mostly a bot so user can also play detective, or 25% chance user is undercover!)
-      const undercoverIdx = Math.random() < 0.25 ? 0 : (1 + Math.floor(Math.random() * (count - 1)));
+      // Host (index 0) is NEVER the undercover; randomly pick 1 undercover among other players
+      const undercoverIdx = 1 + Math.floor(Math.random() * (count - 1));
       players[undercoverIdx].role = 'undercover';
       players[undercoverIdx].word = pair.undercover;
 
@@ -1319,7 +1371,11 @@
       }
       const pair = pickWordPair();
       const players = state.game.players;
-      const undercoverIdx = Math.floor(Math.random() * players.length);
+      // Host is NEVER the undercover; pick randomly only among non-host players
+      const nonHostIdxs = players.map((p, idx) => (p.isHost ? -1 : idx)).filter((idx) => idx >= 0);
+      const undercoverIdx = nonHostIdxs.length > 0
+        ? nonHostIdxs[Math.floor(Math.random() * nonHostIdxs.length)]
+        : Math.max(1, players.length - 1);
 
       players.forEach((p, idx) => {
         p.alive = true;
@@ -2156,17 +2212,36 @@
       const hasVoted = Boolean(game.roundVotes && game.roundVotes[activeId]);
       const alivePlayers = getAlivePlayers(game);
 
-      // Show only the 5 thinking-direction starter tags (no pre-written full clue sentences)
+      // Host gets subtle common-point demo clues (true for BOTH civilian & undercover, not too obvious); all players get the 5 starter tags
+      const isActingAsHost = Boolean(me && me.isHost && !state.viewingAsSimStudent);
+      const hostCommonClues = isActingAsHost ? buildHostCommonClues(game.pair) : [];
+
       const quickChipsHtml = isMyTurnToSpeak ? `
-        <div class="space-y-1.5 pt-1">
-          <div class="text-xs font-black text-teal-800">🧭 想不到怎麼開頭嗎？點一個思考方向（可接著用 🎙️ 語音說完）：</div>
-          <div class="flex flex-wrap gap-1.5">
-            ${UNIVERSAL_STARTER_TAGS.map((tag) => `
-              <button type="button" data-action="use-starter" data-prefix="${escapeHtml(tag.prefix)}"
-                class="btn-bounce px-3 py-1.5 rounded-xl bg-teal-50 hover:bg-teal-100 border border-teal-200 text-xs font-bold text-teal-900">
-                ${tag.label}
-              </button>
-            `).join('')}
+        <div class="space-y-3 pt-1">
+          ${isActingAsHost && hostCommonClues.length > 0 ? `
+            <div class="space-y-1.5">
+              <div class="text-xs font-black text-indigo-800">👑 主持人專屬示範靈感（平民與臥底的共通點，不會破梗）：</div>
+              <div class="flex flex-wrap gap-1.5">
+                ${hostCommonClues.map((c) => `
+                  <button type="button" data-action="use-chip" data-text="${escapeHtml(c)}"
+                    class="btn-bounce text-left px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-xs font-bold text-amber-950">
+                    ✨ ${escapeHtml(c)}
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+          ` : ''}
+
+          <div class="space-y-1.5">
+            <div class="text-xs font-black text-teal-800">🧭 想不到怎麼開頭嗎？點一個思考方向（可接著用 🎙️ 語音說完）：</div>
+            <div class="flex flex-wrap gap-1.5">
+              ${UNIVERSAL_STARTER_TAGS.map((tag) => `
+                <button type="button" data-action="use-starter" data-prefix="${escapeHtml(tag.prefix)}"
+                  class="btn-bounce px-3 py-1.5 rounded-xl bg-teal-50 hover:bg-teal-100 border border-teal-200 text-xs font-bold text-teal-900">
+                  ${tag.label}
+                </button>
+              `).join('')}
+            </div>
           </div>
         </div>
       ` : '';
