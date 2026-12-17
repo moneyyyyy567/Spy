@@ -965,6 +965,45 @@
       }
     }
 
+
+    const PEER_OPTIONS = {
+      debug: 1,
+      config: {
+        iceServers: [
+          { urls: 'stun:stun.l.google.com:19302' },
+          { urls: 'stun:stun1.l.google.com:19302' },
+          { urls: 'stun:stun2.l.google.com:19302' },
+          { urls: 'stun:stun3.l.google.com:19302' },
+          { urls: 'stun:stun4.l.google.com:19302' }
+        ]
+      }
+    };
+
+    function isHostedHttps() {
+      try {
+        return window.location.protocol === 'https:' || window.location.protocol === 'http:';
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function describePeerError(err, code) {
+      const t = err && err.type ? err.type : 'unknown';
+      if (t === 'peer-unavailable') {
+        return `找不到房間 ${code}！請確認老師已在相同網址建立房間、畫面顯示「🟢 雲端連線已就緒」，且沒有待機或重整頁面。`;
+      }
+      if (t === 'network' || t === 'server-error' || t === 'socket-error' || t === 'socket-closed') {
+        return `無法連上雲端配對伺服器（錯誤：${t}）。可能是網路訊號不穩或防火牆阻擋，請點「🔄 重新連線」或改連 Wi-Fi 試試。`;
+      }
+      if (t === 'browser-incompatible' || t === 'webrtc') {
+        return '這個內建瀏覽器不支援跨裝置連線，請點選瀏覽器選單改用 Safari 或 Chrome 開啟此連結！';
+      }
+      if (!isHostedHttps()) {
+        return '目前預覽環境限制跨裝置連線；若要直接測試學生連結，請回到大廳建立房間並點「🧪 測試學生連結（模擬平板）」！';
+      }
+      return `連線失敗（代碼：${t}）。建議改用 Safari / Chrome 並確認師生連上同一個 Wi-Fi 後，點下方「🔄 重新連線」。`;
+    }
+
     function hostCreateOnlineRoom() {
       cleanupPeer();
       if (typeof Peer === 'undefined') {
@@ -1022,20 +1061,26 @@
 
       try {
         if (typeof Peer === 'undefined') throw new Error('no-peer');
-        const peer = new Peer('uc-tw-' + code);
+        const peer = new Peer('uc-tw-' + code, PEER_OPTIONS);
         state.peer = peer;
 
         const connectTimeout = setTimeout(() => {
           if (state.peerStatus === 'connecting') {
-            state.peerStatus = 'local-only';
+            if (isHostedHttps()) {
+              state.peerStatus = 'error';
+              state.peerError = '雲端配對伺服器回應逾時（超過 10 秒）。請確認網路連線正常，並點「🔄 重新建立雲端房間」。';
+            } else {
+              state.peerStatus = 'local-only';
+            }
             render();
           }
-        }, 3500);
+        }, 10000);
 
         peer.on('open', () => {
           clearTimeout(connectTimeout);
           state.peerStatus = 'ready';
-          showToast(`房間 ${code} 已建立！可分享學生連結或按「測試學生連結」`, 'emerald');
+          state.peerError = '';
+          showToast(`🟢 房間 ${code} 雲端連線已就緒！現在可以分享連結給學生加入`, 'emerald');
           render();
         });
 
@@ -1051,9 +1096,14 @@
           });
         });
 
-        peer.on('error', () => {
+        peer.on('error', (err) => {
           clearTimeout(connectTimeout);
-          state.peerStatus = 'local-only';
+          if (isHostedHttps()) {
+            state.peerStatus = 'error';
+            state.peerError = describePeerError(err, code);
+          } else {
+            state.peerStatus = 'local-only';
+          }
           render();
         });
       } catch (e) {
@@ -1118,8 +1168,16 @@
 
       try {
         if (typeof Peer === 'undefined') throw new Error('no-peer');
-        const peer = new Peer();
+        const peer = new Peer(PEER_OPTIONS);
         state.peer = peer;
+
+        const joinTimeout = setTimeout(() => {
+          if (!joinedViaLocal && state.peerStatus === 'connecting') {
+            state.peerStatus = 'error';
+            state.peerError = `連線逾時（找不到房間 ${code} 或 4G 網路阻擋點對點連線）。請確認老師畫面顯示「🟢 雲端連線已就緒」，並建議改用 Safari / Chrome 連上同一個 Wi-Fi 後點「🔄 重新連線」。`;
+            render();
+          }
+        }, 12000);
 
         peer.on('open', (id) => {
           if (joinedViaLocal) return;
@@ -1128,40 +1186,44 @@
           state.hostConn = conn;
 
           conn.on('open', () => {
+            clearTimeout(joinTimeout);
             if (joinedViaLocal) return;
             state.peerStatus = 'ready';
+            state.peerError = '';
             conn.send({
               type: 'JOIN',
               id,
               name: state.myName.trim() || '小同學',
               avatarIdx: state.myAvatarIdx
             });
-            showToast(`成功加入房間 ${code}！`, 'emerald');
+            showToast(`✅ 成功加入房間 ${code}！`, 'emerald');
             render();
           });
 
           conn.on('data', (msg) => handleGuestIncoming(msg));
           conn.on('close', () => {
-            showToast('與主持人斷線了', 'rose');
+            showToast('與主持人斷線了，請點重新連線', 'rose');
           });
-          conn.on('error', () => {
+          conn.on('error', (err) => {
+            clearTimeout(joinTimeout);
             if (joinedViaLocal) return;
             state.peerStatus = 'error';
-            state.peerError = `找不到房間 ${code}，請確認房號是否正確，或請老師確認房間已建立。`;
+            state.peerError = describePeerError(err, code);
             render();
           });
         });
 
-        peer.on('error', () => {
+        peer.on('error', (err) => {
+          clearTimeout(joinTimeout);
           if (joinedViaLocal) return;
           state.peerStatus = 'error';
-          state.peerError = '目前預覽環境限制跨裝置連線；若要直接測試學生連結，請回到大廳建立房間並點「🧪 測試學生連結（模擬平板）」！';
+          state.peerError = describePeerError(err, code);
           render();
         });
       } catch (e) {
         if (!joinedViaLocal) {
           state.peerStatus = 'error';
-          state.peerError = '無法建立跨裝置連線，請使用模擬學生平板或單機模式測試。';
+          state.peerError = '無法建立跨裝置連線，請改用 Safari / Chrome 或單機模式。';
           render();
         }
       }
@@ -2111,7 +2173,15 @@
             })() : ''}
 
             ${state.peerStatus === 'connecting' ? `
-              <div class="p-3 rounded-2xl bg-amber-50 text-amber-800 font-bold text-sm">⏳ 正在啟動連線房間，請稍候...</div>
+              <div class="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 font-bold text-sm">
+                ⏳ ${isHost ? '正在向雲端伺服器註冊房號（約 2～8 秒），請等綠燈亮起再請學生加入...' : `正在連線至房間 ${escapeHtml(state.roomCode)}，請稍候...`}
+              </div>
+            ` : ''}
+
+            ${state.peerStatus === 'ready' ? `
+              <div class="p-3.5 rounded-2xl bg-emerald-50 border-2 border-emerald-300 text-emerald-900 font-black text-sm">
+                🟢 ${isHost ? '雲端連線已就緒！現在可以分享連結或 QR Code 給不同手機／平板加入了！' : '已成功連上主持人房間！請保持螢幕開啟，等待發牌...'}
+              </div>
             ` : ''}
 
             ${state.peerStatus === 'local-only' ? `
@@ -2154,11 +2224,22 @@
             ` : ''}
 
             ${state.peerStatus === 'error' ? `
-              <div class="p-4 rounded-2xl bg-rose-50 border-2 border-rose-200 text-rose-800 text-sm font-bold space-y-2">
-                <div>⚠️ ${escapeHtml(state.peerError)}</div>
-                <button type="button" data-action="start-solo" class="btn-bounce px-4 py-2 rounded-xl bg-indigo-600 text-white font-black text-sm">
-                  改用「單機 AI 同學模式」立刻玩
-                </button>
+              <div class="p-4 rounded-2xl bg-rose-50 border-2 border-rose-200 text-rose-900 text-sm font-bold space-y-3">
+                <div class="leading-relaxed">⚠️ ${escapeHtml(state.peerError)}</div>
+                <div class="flex flex-wrap justify-center gap-2">
+                  ${isHost ? `
+                    <button type="button" data-action="host-room" class="btn-bounce px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-sm shadow">
+                      🔄 重新建立雲端房間
+                    </button>
+                  ` : `
+                    <button type="button" data-action="retry-join" class="btn-bounce px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-sm shadow">
+                      🔄 重新連線加入房間
+                    </button>
+                  `}
+                  <button type="button" data-action="start-solo" class="btn-bounce px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-black text-sm">
+                    改用「單機 AI 同學模式」
+                  </button>
+                </div>
               </div>
             ` : ''}
 
@@ -3108,6 +3189,9 @@
       } else if (action === 'host-room') {
         state.view = 'lobby';
         hostCreateOnlineRoom();
+      } else if (action === 'retry-join') {
+        sfxClick();
+        guestJoinOnlineRoom(state.roomCode || state.joinCodeInput);
       } else if (action === 'join-room') {
         const inp = document.getElementById('input-join-code');
         state.joinCodeInput = inp ? inp.value : state.joinCodeInput;
